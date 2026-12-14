@@ -9,10 +9,98 @@ button{cursor:pointer;background:#d9c29a}button:disabled{opacity:.45}section{bac
 small{color:#685b49}.ship{display:inline-block;padding:5px;background:#e8dcc4;margin:3px;border-radius:4px}
 .route-board{display:grid;grid-template-columns:1fr 1fr;gap:9px;background:#b7c9c4;padding:10px;border:4px double #75634a;border-radius:9px}.region{background:#f5edda;border:2px solid #b8a17b;border-radius:8px;min-height:112px;padding:10px}.region h3{margin:0 0 7px}.vessel{display:inline-block;background:#fffaf0;border:2px solid;border-radius:8px;padding:6px;margin:3px;font-size:13px}.port-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px}.port{border:2px solid #c5af88;border-radius:7px;padding:10px;background:#f8f0df}.marker{display:inline-block;border:2px solid;border-radius:18px;padding:5px 8px;margin:3px;background:#fff9e7;font-weight:bold}.turnbox{background:#e9d5a7;padding:10px;border-radius:6px;margin:10px 0}#log{max-height:240px;overflow:auto;white-space:pre-line;background:#f4ead6;padding:12px} .tag{font-weight:bold}
 .manifest-card{border-top-width:5px}.manifest-card p{margin:8px 0}.manifest-card .payout{font-size:18px;background:#e5efdf;padding:9px;border-radius:5px}.manifest-card .held{background:#f2e1c7}.manifest-token{display:inline-block;padding:3px 7px;border-radius:4px;font-weight:bold;background:#e7f0df}.manifest-token.bluff{background:#f4d9bc}.euro-totals{background:#eee0bd;padding:10px;border-radius:6px;margin:12px 0}
+
+/* Reference rules are always available without changing game state. */
+#rulesDialog{box-sizing:border-box;width:min(92vw,780px);max-width:780px;max-height:88dvh;margin:auto;padding:0;background:#fff8e9;color:#32291e;border:2px solid #785735;border-radius:10px;box-shadow:0 22px 70px #241a1280;overflow:hidden}
+#rulesDialog::backdrop{background:rgba(26,21,14,.72)}
+#rulesDialog .rules-head{display:flex;align-items:center;justify-content:space-between;gap:16px;background:#e4cfaa;padding:14px 20px;border-bottom:2px solid #a98b62}
+#rulesDialog .rules-head h2{margin:0;font-size:25px}
+#rulesDialog .rules-head small{display:block;margin-top:4px}
+#rulesDialog .rules-body{max-height:calc(88dvh - 95px);overflow-y:auto;overscroll-behavior:contain;padding:14px 22px 24px;line-height:1.55}
+#rulesDialog .rules-lead{font-size:17px;padding-bottom:9px;border-bottom:1px solid #c8b18b}
+#rulesDialog .rules-section{margin:0 0 20px}
+#rulesDialog .rules-section h3{font-size:19px;color:#704622;margin:16px 0 7px}
+#rulesDialog .rules-section p{margin:7px 0}
+#rulesDialog .rules-section ul,#rulesDialog .rules-section ol{margin:7px 0 7px 18px;padding-left:13px}
+#rulesDialog .rules-section li{margin:5px 0}
+#rulesDialog .rules-example{padding:12px 14px;margin:11px 0;background:#efe4ce;border-left:4px solid #947349;border-radius:4px}
+#rulesDialog .rules-steps{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0 18px}
+#rulesDialog .rules-steps span{background:#e9d6b5;padding:5px 9px;border-radius:16px;font-size:13px;font-weight:bold}
+#rulesDialog .rules-close{white-space:nowrap;background:#fff9ed}
+#rulesDialog button:focus-visible,#rulesDialog a:focus-visible{outline:3px solid #a66822;outline-offset:3px}
+@media(max-width:600px){#rulesDialog .rules-head{padding:12px 14px}#rulesDialog .rules-head h2{font-size:21px}#rulesDialog .rules-body{padding:10px 15px 20px}#rulesDialog{width:94vw;max-height:91dvh}#rulesDialog .rules-body{max-height:calc(91dvh - 92px)}}
 </style>
 <h1>Concessions <small>— The Guano Age</small></h1>
-<p><strong>Version 0.2.0 · Build 015</strong> · 1 human vs 2–4 bots · 1 concession and 2 boats each · no upkeep · finite reserves.</p>
-<section><label>Players <select id="count"><option>3</option><option>4</option><option>5</option></select></label><button onclick="start()">New game</button><span id="status"></span></section>
+<p><strong>Version 0.2.0 · Build 016</strong> · 1 human vs 2–4 bots · 1 concession and 2 boats each · no upkeep · finite reserves.</p>
+<section><label>Players <select id="count"><option>3</option><option>4</option><option>5</option></select></label><button onclick="start()">New game</button><button type="button" id="rulesButton" onclick="document.getElementById('rulesDialog').showModal()" aria-haspopup="dialog" aria-controls="rulesDialog">📜 Rules</button><span id="status"></span></section>
+
+<dialog id="rulesDialog" aria-labelledby="rulesTitle">
+ <div class="rules-head">
+  <div><h2 id="rulesTitle">Rules of Trade</h2><small>Concessions: The Guano Age · Quick reference</small></div>
+  <button type="button" class="rules-close" onclick="document.getElementById('rulesDialog').close()" aria-label="Close game rules">Close ×</button>
+ </div>
+ <div class="rules-body">
+  <p class="rules-lead">Acquire guano in Peru, ship it across the Atlantic, and sell into a changing European market. The merchant house with the <strong>most cash</strong> when the game ends wins.</p>
+  <div class="rules-steps"><span>1 · Extract</span><span>2 · Trade in Peru</span><span>3 · Sail</span><span>4 · Sell in Europe</span><span>5 · Market recovers</span></div>
+  <div class="rules-section">
+   <h3>Getting started</h3>
+   <ul>
+    <li><strong>3–5 players.</strong> Every player starts with <strong>$20</strong>, one concession, and <strong>two ships</strong> holding up to <strong>4 tonnes each</strong>.</li>
+    <li>Each concession begins with <strong>24 tonnes</strong> of finite reserves. Your remaining reserve is private; guano on your island docks is public.</li>
+    <li>Europe has <strong>one port per player</strong>. The First Player marker establishes clockwise turn order and moves every round.</li>
+    <li>This simplified prototype has <strong>no upkeep or servicing costs</strong>.</li>
+   </ul>
+  </div>
+  <div class="rules-section">
+   <h3>1. Extraction — closed hands</h3>
+   <p>Secretly choose <strong>0–4 tonnes</strong> to extract, never more than remain in your concession. Everyone holds out a closed hand and <strong>reveals simultaneously</strong>. Move the revealed tonnes from reserves onto your own island docks.</p>
+   <p>If the <strong>combined extraction is 2 tonnes or fewer</strong>, the reserves are declared exhausted. Finish the current Peru market; there is no further extraction for the rest of the game. Dock trading may continue.</p>
+  </div>
+  <div class="rules-section">
+   <h3>2. The Peru market — Precio and Oferta</h3>
+   <ul>
+    <li>Each seller with dock stock posts a <strong>Precio</strong>: the minimum asking price per tonne.</li>
+    <li>Each available ship in Peru submits an <strong>Oferta</strong>: the buying price per tonne. A partially loaded ship may buy more.</li>
+    <li>Reveal the offers. <strong>Highest buying offers act first</strong>, matching the <strong>lowest-priced eligible seller</strong> whose minimum is at or below the buyer's offer.</li>
+    <li>A ship buys as many tonnes as possible from that seller, limited by dock stock, the ship's remaining space, and the buyer's cash.</li>
+    <li><strong>The transaction price is always the buyer's full offer</strong> — not the seller's minimum or the midpoint.</li>
+   </ul>
+   <div class="rules-example"><strong>Example:</strong> Yellow asks $5; Blue offers $9. If Blue buys 3 tonnes, Blue pays <strong>$27</strong> and Yellow receives <strong>$27</strong>.</div>
+   <p>If sellers tie on price, the earlier house in First Player order sells first. If buyers tie, the <strong>later</strong> house in turn order buys first.</p>
+  </div>
+  <div class="rules-section">
+   <h3>3. Ocean voyage</h3>
+   <p>Ships travel <strong>Peru → North Atlantic → Europe → South Atlantic → Peru</strong>, moving one region each round. A loaded ship may depart Peru, or stay to collect more guano. A ship can carry at most 4 tonnes.</p>
+   <p>Sold ships leave Europe on the return voyage. Ships that <em>do not sell</em> remain in Europe, still carrying their cargo, so they can enter a later European market.</p>
+  </div>
+  <div class="rules-section">
+   <h3>4. European manifests — commit or bluff</h3>
+   <ul>
+    <li>Every loaded ship in Europe must place <strong>at least one face-down marker</strong>. The first may be a <strong>COMMITMENT</strong> or a <strong>BLUFF</strong>.</li>
+    <li>On the second pass, the ship may place an <strong>optional opposite marker</strong> at a <strong>different port</strong>, or pass. A player with two loaded ships plays each ship separately in turn order.</li>
+    <li>Reveal all manifests together. A <strong>commitment</strong> unloads that ship's entire cargo at its named port. A bluff does not unload anything.</li>
+    <li><strong>Bluff-only is legal:</strong> place only a bluff and pass on the second marker. Your ship stays in Europe for the next round rather than selling into a crowded market.</li>
+   </ul>
+  </div>
+  <div class="rules-section">
+   <h3>5. European sale prices and consumption</h3>
+   <p>Each European port has <strong>two tonne spaces per price level</strong>. Every <strong>two delivered tonnes</strong> lower the price by <strong>$1</strong>. Half-filled price levels persist and are completed by later deliveries.</p>
+   <p>All ships committing to the <strong>same port in the same round</strong> receive one <strong>shared clearing price</strong>, based on the total tonnes unloaded there. Prices cannot fall below $1 per tonne.</p>
+   <div class="rules-example"><strong>Example:</strong> Hamburg is listed at $17. Two boats unload a combined 4 tonnes. The clearing price is <strong>$15/tonne for both boats</strong>. If 3 tonnes were unloaded instead, the price would be $16 with one of its two spaces already filled.</div>
+   <p>When the <strong>First Player marker advances</strong>, every European port consumes <strong>2 tonnes</strong> and its listed price recovers by <strong>$1</strong>, up to <strong>$25</strong>. Any half-filled level carries forward.</p>
+  </div>
+  <div class="rules-section">
+   <h3>Exhaustion and the final voyage</h3>
+   <ol>
+    <li>After a combined extraction of 2 tonnes or fewer, <strong>stop extracting permanently</strong>.</li>
+    <li>Continue trading guano already on the Peru docks as long as <strong>at least one Peru sale occurs per round</strong>.</li>
+    <li>The <strong>first Peru market with zero transactions after exhaustion</strong> closes all docks. Zero-sale rounds <em>before</em> exhaustion do not close them.</li>
+    <li>Loaded ships receive <strong>two final movements</strong> to reach Europe and make their last sales. Guano stranded on docks can no longer be sold.</li>
+    <li>After the final European market, the <strong>merchant house with the most cash wins</strong>.</li>
+   </ol>
+  </div>
+ </div>
+</dialog>
 <div id="app"></div><section><h2>Log</h2><div id="log"></div></section>
 <script>
 const names=['You (Yellow)','Blue','Green','Red','Purple'],colors=['#e5b83c','#5686ba','#4c956c','#c55b53','#926ca5'];
@@ -42,7 +130,7 @@ let i=turn.i,k=turn.k,placed=e.tokens.filter(t=>t.i===i&&t.k===k);
 let allowed=S.markets.map((m,j)=>({m,j})).filter(x=>!placed.some(t=>t.dest===x.j));
 let typeOptions=placed.length?(placed[0].type==='real'?'<option value="bluff">Bluff</option>':'<option value="real">Commitment</option>'):'<option value="real">Commitment</option><option value="bluff">Bluff</option>';
 return '<section><h2>4. Europe — Ship Manifests</h2><p>Each loaded boat has its own commitment and optional bluff. Each circuit goes clockwise, one marker per boat. All markers remain face down until reveal.</p><div class="turnbox"><b>Pass '+e.pass+' of 2</b> · '+S.players[i].name+' · Boat '+(k+1)+' ('+S.players[i].boats[k].cargo+' tonnes)'+(e.pass===2?' · optional':'')+'</div><p>Face-down markers placed: '+e.tokens.length+'</p>'+
- (i===0?'<label>Port <select id="portChoice">'+allowed.map(x=>'<option value="'+x.j+'">'+x.m.name+' · $'+x.m.price+'</option>').join('')+'</select></label><label>Marker <select id="markerChoice">'+typeOptions+'</select></label><button onclick="euroHuman()">Place face down</button>'+(e.pass===2&&placed.some(t=>t.type==='real')?'<button onclick="euroPass()">Pass</button>':''):'<button onclick="advanceEurope()">Continue</button>')+'</section>'
+ (i===0?'<label>Port <select id="portChoice">'+allowed.map(x=>'<option value="'+x.j+'">'+x.m.name+' · $'+x.m.price+'</option>').join('')+'</select></label><label>Marker <select id="markerChoice">'+typeOptions+'</select></label><button onclick="euroHuman()">Place face down</button>'+(e.pass===2&&placed.length>0?'<button onclick="euroPass()">Pass</button>':''):'<button onclick="advanceEurope()">Continue</button>')+'</section>'
 }
 function europeResultsHTML(){
  let report=S.euroReport;if(!report)return '';
@@ -192,7 +280,7 @@ if(e.tokens.some(t=>t.i===turn.i&&t.k===turn.k&&t.dest===dest)){alert('This boat
 e.tokens.push({i:turn.i,k:turn.k,dest,type});note('Yellow Boat '+(turn.k+1)+' places a face-down marker at '+S.markets[dest].name);
 e.cursor++;advanceEurope()
 }
-function euroPass(){if(S.euro.pass!==2)return;let t=S.euro.turns[S.euro.cursor];if(!S.euro.tokens.some(x=>x.i===t.i&&x.k===t.k&&x.type==='real'))return;note('Yellow Boat '+(t.k+1)+' passes on second marker.');S.euro.cursor++;advanceEurope()}
+function euroPass(){if(S.euro.pass!==2)return;let t=S.euro.turns[S.euro.cursor];if(!S.euro.tokens.some(x=>x.i===t.i&&x.k===t.k))return;note('Yellow Boat '+(t.k+1)+' passes on second marker.');S.euro.cursor++;advanceEurope()}
 function fillPort(m,tonnes){
 let filled=m.fill+tonnes;
 m.price=Math.max(1,m.price-Math.floor(filled/2));

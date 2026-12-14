@@ -350,3 +350,28 @@ test('two final movements carry loaded Peru boats to Europe after the docks clos
   assert.equal(g.state.players[0].boats[0].cargo, 0);
   assert.equal(g.state.players[0].cash, 30); // Liverpool rose to $10; one tonne only half-fills its $10 level.
 });
+
+
+test('rules pop-up is accessible from the game header without replacing the game', () => {
+  assert.match(html, /id="rulesButton"[^>]*showModal\(\)/);
+  assert.match(html, /<dialog id="rulesDialog" aria-labelledby="rulesTitle">/);
+  assert.match(html, /id="rulesTitle">Rules of Trade/);
+  assert.match(html, /aria-label="Close game rules"/);
+  assert.match(html, /2 tonne spaces|two tonne spaces/);
+  assert.match(html, /first Peru market with zero transactions after exhaustion/);
+  assert.match(html, /Bluff-only is legal/);
+});
+
+test('a bluff-only ship may pass its second marker and keep cargo in Europe', () => {
+  const g = game();
+  g.state.phase = 'europe';
+  g.state.players[0].boats[0] = {zone:2,cargo:4};
+  g.state.euro = {turns:[{i:0,k:0}],cursor:0,pass:2,tokens:[{i:0,k:0,dest:1,type:'bluff'}]};
+  g.eval('render()');
+  assert.match(g.elements.app.innerHTML, /onclick="euroPass\(\)">Pass/);
+  g.eval('euroPass()');
+  assert.equal(g.state.phase, 'euroResults');
+  assert.equal(g.state.players[0].boats[0].cargo,4);
+  assert.equal(g.state.players[0].boats[0].zone,2);
+  assert.match(g.elements.app.innerHTML, /4 tonnes remain aboard in Europe/);
+});
