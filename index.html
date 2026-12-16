@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Concessions: The Guano Age — v0.2.0</title>
+<title>Concessions: The Guano Age — v0.3.0</title>
 <style>
 body{font:15px Georgia,serif;background:#eee4ce;color:#32291e;max-width:1150px;margin:auto;padding:22px}
 h1,h2{color:#583b22}button,select,input{font:inherit;padding:7px;margin:3px;border:1px solid #947b58;border-radius:4px;background:#fffaf0}
@@ -29,9 +29,20 @@ small{color:#685b49}.ship{display:inline-block;padding:5px;background:#e8dcc4;ma
 #rulesDialog .rules-close{white-space:nowrap;background:#fff9ed}
 #rulesDialog button:focus-visible,#rulesDialog a:focus-visible{outline:3px solid #a66822;outline-offset:3px}
 @media(max-width:600px){#rulesDialog .rules-head{padding:12px 14px}#rulesDialog .rules-head h2{font-size:21px}#rulesDialog .rules-body{padding:10px 15px 20px}#rulesDialog{width:94vw;max-height:91dvh}#rulesDialog .rules-body{max-height:calc(91dvh - 92px)}}
+
+.ship-graphic{display:flex;flex-direction:column;align-items:flex-start;gap:2px;margin:5px 0}
+.ship-hull{height:27px;border:2px solid;border-radius:5px 5px 22px 22px;background:#d8c4a0;display:flex;align-items:center;justify-content:center}
+.ship-hull span{font-size:23px;line-height:1}
+.ship-graphic small{font-size:11px}
+.vessel{min-width:90px;max-width:190px;vertical-align:top}
+.pawn-track{display:flex;flex-wrap:wrap;gap:5px;font-size:12px}
+.pawn{border:1px solid;border-radius:6px;background:#f7f0db;padding:5px}
+.charterbox{border:2px solid #a88851;background:#fcf0d6}
+.charterbox input{max-width:95px}
+@media(max-width:640px){.vessel{max-width:145px}}
 </style>
 <h1>Concessions <small>— The Guano Age</small></h1>
-<p><strong>Version 0.2.0 · Build 016</strong> · 1 human vs 2–4 bots · 1 concession and 2 boats each · no upkeep · finite reserves.</p>
+<p><strong>Version 0.3.0 · Build 017</strong> · 1 human vs 2–4 bots · 1 concession and 2 charter pawns each · communal ships · no upkeep · finite reserves.</p>
 <section><label>Players <select id="count"><option>3</option><option>4</option><option>5</option></select></label><button onclick="start()">New game</button><button type="button" id="rulesButton" onclick="document.getElementById('rulesDialog').showModal()" aria-haspopup="dialog" aria-controls="rulesDialog">📜 Rules</button><span id="status"></span></section>
 
 <dialog id="rulesDialog" aria-labelledby="rulesTitle">
@@ -41,15 +52,20 @@ small{color:#685b49}.ship{display:inline-block;padding:5px;background:#e8dcc4;ma
  </div>
  <div class="rules-body">
   <p class="rules-lead">Acquire guano in Peru, ship it across the Atlantic, and sell into a changing European market. The merchant house with the <strong>most cash</strong> when the game ends wins.</p>
-  <div class="rules-steps"><span>1 · Extract</span><span>2 · Trade in Peru</span><span>3 · Sail</span><span>4 · Sell in Europe</span><span>5 · Market recovers</span></div>
+  <div class="rules-steps"><span>0 · Charter</span><span>1 · Extract</span><span>2 · Trade in Peru</span><span>3 · Sail</span><span>4 · Sell in Europe</span><span>5 · Market recovers</span></div>
   <div class="rules-section">
    <h3>Getting started</h3>
    <ul>
-    <li><strong>3–5 players.</strong> Every player starts with <strong>$20</strong>, one concession, and <strong>two ships</strong> holding up to <strong>4 tonnes each</strong>.</li>
+    <li><strong>3–5 players.</strong> Every player starts with <strong>$20</strong>, one concession, and <strong>two charter pawns</strong>. No one permanently owns a ship.</li>
     <li>Each concession begins with <strong>24 tonnes</strong> of finite reserves. Your remaining reserve is private; guano on your island docks is public.</li>
-    <li>Europe has <strong>one port per player</strong>. The First Player marker establishes clockwise turn order and moves every round.</li>
-    <li>This simplified prototype has <strong>no upkeep or servicing costs</strong>.</li>
+    <li>The communal fleet has <strong>two ships per player minus one</strong> (5, 7, or 9 ships), with varying printed cargo capacities. Total capacity equals <strong>8 tonnes per player</strong> (24, 32, or 40 tonnes), matching the former two-ship fleet. All ships start unchartered in Europe. Europe has <strong>one port per player</strong>. The First Player marker establishes clockwise turn order and moves every round.</li>
+    <li>This prototype has <strong>no upkeep or servicing costs</strong>. Loan financing and purchases of additional concessions have <strong>not yet been introduced</strong>.</li>
    </ul>
+  </div>
+  <div class="rules-section">
+   <h3>0. Charter auctions — closed hands</h3>
+   <p>Empty unchartered ships in Europe are auctioned <strong>one at a time</strong>. Each merchant with a free charter pawn may bid any affordable whole-dollar amount, <strong>including $0</strong>, or pass. Reveal bids simultaneously. The highest bid wins; ties go to the merchant <strong>earlier in the First Player turn order</strong>.</p>
+   <p>Pay the winning bid to the bank and place one of your two coloured pawns on the ship. You now finance its next voyage. A player can operate <strong>at most two ships at once</strong>. A winning ship sails toward Peru on the next sailing movement. When it unloads in Europe, its charter ends, its pawn returns, and the empty ship goes back to auction. A ship nobody charters remains available in Europe for a later auction.</p>
   </div>
   <div class="rules-section">
    <h3>1. Extraction — closed hands</h3>
@@ -70,8 +86,8 @@ small{color:#685b49}.ship{display:inline-block;padding:5px;background:#e8dcc4;ma
   </div>
   <div class="rules-section">
    <h3>3. Ocean voyage</h3>
-   <p>Ships travel <strong>Peru → North Atlantic → Europe → South Atlantic → Peru</strong>, moving one region each round. A loaded ship may depart Peru, or stay to collect more guano. A ship can carry at most 4 tonnes.</p>
-   <p>Sold ships leave Europe on the return voyage. Ships that <em>do not sell</em> remain in Europe, still carrying their cargo, so they can enter a later European market.</p>
+   <p>Hired ships sail <strong>Europe → South Atlantic → Peru → North Atlantic → Europe</strong>, moving one region per round. In Peru a ship can wait to finish loading or depart with its cargo. Each vessel's printed capacity (3–6 tonnes) is its maximum hold.</p>
+   <p>A ship that sells in Europe unloads and returns to the common charter pool. A ship that <em>does not sell</em> remains in Europe under the same charter, still carrying its cargo, so it can try the market next round.</p>
   </div>
   <div class="rules-section">
    <h3>4. European manifests — commit or bluff</h3>
@@ -110,59 +126,157 @@ function note(t){logs.unshift('Round '+S.round+': '+t);document.getElementById('
 function money(n){return '$'+n}
 function start(){
 const n=+document.getElementById('count').value;logs=[];
-S={round:1,firstPlayer:0,finalMoves:0,exhausted:false,docksClosed:false,commitments:null,phase:'produce',players:Array.from({length:n},(_,i)=>({name:names[i],cash:20,reserve:24,stock:0,boats:[{zone:0,cargo:0},{zone:0,cargo:0}]})),markets:ports.slice(0,n).map((name,i)=>({name,price:9+i*2,fill:0})),offers:[],asks:[]};
-note('Game begins. Concession reserves are private. Ships hold 4 tonnes.');render()}
+S={round:1,firstPlayer:0,finalMoves:0,exhausted:false,docksClosed:false,commitments:null,phase:'charter',auction:null,auctionReady:false,euro:null,euroReport:null,
+ players:Array.from({length:n},(_,i)=>({name:names[i],cash:20,reserve:24,stock:0})),
+ boats:fleet(n),markets:ports.slice(0,n).map((name,i)=>({name,price:9+i*2,fill:0})),offers:[],asks:[]};
+note('Game begins. Ships are communal. Each house has two charter pawns.');beginCharter('produce');
+}
+
 function priority(i){return (i-S.firstPlayer+S.players.length)%S.players.length}
 function clockwise(){return S.players.map((_,j)=>(S.firstPlayer+j)%S.players.length)}
 function cubes(n){return '●'.repeat(Math.min(n,12))+(n>12?' +'+(n-12):'')}
 function options(arr){return arr.map((x,i)=>'<option value="'+i+'">'+x+'</option>').join('')}
-function ships(p){return p.boats.map((b,i)=>'<span class="ship">⛵'+(i+1)+' '+['Peru','North Atlantic','Europe','South Atlantic'][b.zone]+' · '+b.cargo+'/4</span>').join('')}
+
+function fleet(n){
+const capacities=[3,4,5,6,6];for(let i=3;i<n;i++)capacities.splice(1,0,4,4);
+return capacities.map((cap,index)=>({id:index+1,cap,zone:2,cargo:0,owner:null,pawn:null}));
+}
+function ownedShips(i){return S.boats.filter(b=>b.owner===i)}
+function freePawns(i){return 2-ownedShips(i).length}
+function nextPawn(i){return [0,1].find(k=>!ownedShips(i).some(b=>b.pawn===k))}
+function shipFor(i,k){return S.boats.find(b=>b.owner===i&&b.pawn===k)}
+function shipName(b){return 'Ship '+b.id+' ('+b.cap+'t)'}
+function eligibleCharters(){return clockwise().filter(i=>freePawns(i)>0)}
+function shipIllustration(b){
+const owner=b.owner===null?'Unchartered':S.players[b.owner].name+' · pawn '+(b.pawn+1);
+const hue=b.owner===null?'#99876c':colors[b.owner];
+return '<div class="ship-graphic"><div class="ship-hull" style="width:'+(36+b.cap*12)+'px;border-color:'+hue+'"><span>⛵</span></div><b>'+shipName(b)+'</b> · '+b.cargo+'/'+b.cap+'t <small>('+owner+')</small></div>';
+}
+
+function beginCharter(after){
+const queue=S.boats.filter(b=>b.owner===null&&b.zone===2&&b.cargo===0).sort((a,b)=>b.cap-a.cap||a.id-b.id).map(b=>b.id);
+if(!queue.length){if(after==='produce'){S.phase='produce';render()}else{S.auctionReady=true;finishRound()}return}
+S.auction={queue,cursor:0,after,history:[]};S.phase='charter';render();
+}
+function botCharterBid(i,b){
+if(freePawns(i)<=0)return -1;
+const p=S.players[i],best=Math.max(...S.markets.map(m=>Math.max(1,m.price-Math.floor((m.fill+b.cap)/2))));
+const possibleProfit=Math.max(0,(best-5)*b.cap),available=Math.max(0,p.cash-7);
+let bid=Math.min(available,Math.floor(possibleProfit*.26)+Math.floor(Math.random()*4));
+if(p.cash<8)bid=0;
+return Math.max(0,Math.floor(bid));
+}
+
+function charterBid(amount){
+if(S.phase!=='charter'||!S.auction)return;
+const a=S.auction,b=S.boats.find(b=>b.id===a.queue[a.cursor]);if(!b)return;
+const offer=freePawns(0)>0?(amount===-1?-1:Math.max(0,Math.floor(amount))):-1;
+if(offer>S.players[0].cash){alert('You cannot bid more cash than you have.');return}
+const bids=clockwise().map(i=>({i,bid:i===0?offer:botCharterBid(i,b)}));
+const ranked=bids.filter(x=>x.bid>=0).sort((a,b)=>b.bid-a.bid||priority(a.i)-priority(b.i));
+const winner=ranked[0]||null;
+if(winner){
+const pawn=nextPawn(winner.i);if(pawn===undefined)throw Error('No shipping pawn available');
+S.players[winner.i].cash-=winner.bid;b.owner=winner.i;b.pawn=pawn;
+note(S.players[winner.i].name+' charters '+shipName(b)+' for $'+winner.bid+' (pawn '+(pawn+1)+').');
+}else note(shipName(b)+' receives no bids and remains in Europe.');
+a.history.push({ship:b.id,cap:b.cap,bids,winner:winner?winner.i:null,price:winner?winner.bid:null});
+S.phase='charterReveal';render();
+}
+function charterHuman(){
+const box=document.getElementById('charterOffer'),raw=box?Number(box.value):0;
+if(!Number.isFinite(raw)||raw<0||!Number.isInteger(raw)){alert('Enter a whole dollar bid of zero or more.');return}
+charterBid(raw);
+}
+function nextCharter(){
+if(S.phase!=='charterReveal'||!S.auction)return;
+const a=S.auction;a.cursor++;
+if(a.cursor<a.queue.length){S.phase='charter';render();return}
+const after=a.after;S.lastCharters=a.history;S.auction=null;
+if(after==='produce'){S.phase='produce';render()}
+else{S.auctionReady=true;finishRound()}
+}
+function charterHTML(){
+const a=S.auction,boat=S.boats.find(b=>b.id===a.queue[a.cursor]);
+const mine=freePawns(0)>0,available=eligibleCharters();
+if(S.phase==='charter'){
+return '<section class="charterbox"><h2>0. Charter Auction · '+(a.cursor+1)+' of '+a.queue.length+'</h2><p><b>'+shipName(boat)+'</b> is empty and available in Europe. Secret bids reveal simultaneously. Highest bid wins; ties go to the earlier house in First Player order. A $0 bid is valid.</p>'+
+'<div class="turnbox">'+shipIllustration(boat)+'<b>Available shipping pawns:</b> '+S.players.map((p,i)=>p.name+': '+freePawns(i)).join(' · ')+'</div>'+
+(mine?'<label>Your bid $<input type="number" id="charterOffer" min="0" max="'+S.players[0].cash+'" step="1" value="0"></label><button onclick="charterHuman()">Hold out your hand</button><button onclick="charterBid(-1)">Pass</button>':
+'<p>Your two pawns are already on ships; you cannot bid in this auction.</p><button onclick="charterBid(-1)">Reveal other bids</button>')+
+'<p><small>Eligible: '+available.map(i=>S.players[i].name).join(', ')+'. The winning bid goes to the bank; the ship departs on the next movement.</small></p></section>';
+}
+const result=a.history[a.history.length-1];
+return '<section class="charterbox"><h2>Charter bids revealed · '+shipName(boat)+'</h2>'+
+'<div class="grid">'+result.bids.map(x=>'<div class="player" style="border-top:5px solid '+colors[x.i]+'"><b>'+S.players[x.i].name+'</b><p>'+(x.bid<0?'Passed':'$'+x.bid)+'</p></div>').join('')+'</div>'+
+'<p><b>'+(result.winner===null?'No bids — ship remains available in Europe':S.players[result.winner].name+' wins and pays $'+result.price+', placing charter pawn '+(boat.pawn+1))+'</b></p>'+
+'<button onclick="nextCharter()">'+(a.cursor===a.queue.length-1?'Continue game':'Next ship auction')+'</button></section>';
+}
+
+function ships(p,i){
+const mine=ownedShips(i).sort((a,b)=>a.pawn-b.pawn);
+return '<div class="pawn-track">Charter pawns: '+[0,1].map(k=>{const ship=mine.find(b=>b.pawn===k);
+return '<span class="pawn" style="border-color:'+colors[i]+'">'+(ship?'● Pawn '+(k+1)+' → Ship '+ship.id+' ('+ship.cap+'t)':'○ Pawn '+(k+1)+' free')+'</span>';
+}).join('')+'</div>';
+}
+
 function boardHTML(){
 const order=[1,2,0,3],labels=['Peru · Islas','Atlántico Norte','Europa · Puertos','Atlántico Sur'];
-return '<section><h2>Shipping Board</h2><p>Peru → North Atlantic → Europe → South Atlantic → Peru</p><div class="route-board">'+order.map(z=>'<div class="region"><h3>'+labels[z]+'</h3>'+S.players.flatMap((p,i)=>p.boats.map((b,k)=>b.zone===z?'<span class="vessel" style="border-color:'+colors[i]+'"><b>'+p.name.split(' ')[0]+' ⛵'+(k+1)+'</b><br>Guano '+b.cargo+'/4</span>':'')).join('')+'</div>').join('')+'</div></section>'
+return '<section><h2>Shipping Board · Communal Fleet</h2><p>Europe → South Atlantic → Peru → North Atlantic → Europe. '+S.boats.length+' ships, '+S.boats.reduce((sum,b)=>sum+b.cap,0)+' tonnes of total cargo capacity.</p><div class="route-board">'+order.map(z=>'<div class="region"><h3>'+labels[z]+'</h3>'+S.boats.filter(b=>b.zone===z).map(b=>'<div class="vessel" style="border-color:'+(b.owner===null?'#a08f78':colors[b.owner])+'">'+shipIllustration(b)+'</div>').join('')+'</div>').join('')+'</div></section>';
 }
+
 function portHTML(){
-return '<section><h2>European Ports</h2><p>Each price level has two tonne spaces. A filled space persists between rounds; when the First Player marker advances, each port consumes two tonnes and its price rises by $1.</p><div class="port-grid">'+S.markets.map((m,j)=>'<div class="port"><b>'+m.name+'</b><p>$'+m.price+' / tonne</p><small>Current price level: '+(m.fill?'● ○':'○ ○')+' · '+m.fill+'/2 spaces filled</small><div>'+((S.euro&&S.phase==='europe')?S.euro.tokens.filter(t=>t.dest===j).map(t=>'<span class="marker" style="border-color:'+colors[t.i]+'">'+S.players[t.i].name.split(' ')[0]+' ⛵'+(t.k+1)+' ?</span>').join(''):'')+'</div></div>').join('')+'</div></section>'
+return '<section><h2>European Ports</h2><p>Each price level holds two tonnes. Half-filled levels carry forward; after each round prices recover by $1 (up to $25).</p><div class="port-grid">'+S.markets.map((m,j)=>'<div class="port"><b>'+m.name+'</b><p>$'+m.price+' / tonne</p><small>Current level '+(m.fill?'● ○':'○ ○')+' · '+m.fill+'/2 filled</small><div>'+((S.euro&&S.phase==='europe')?S.euro.tokens.filter(t=>t.dest===j).map(t=>'<span class="marker" style="border-color:'+colors[t.i]+'">'+S.players[t.i].name.split(' ')[0]+' Ship '+t.id+' ?</span>').join(''):'')+'</div></div>').join('')+'</div></section>';
 }
+
 function euroUI(){
-let e=S.euro,turn=e.turns[e.cursor];if(!turn)return '';
-let i=turn.i,k=turn.k,placed=e.tokens.filter(t=>t.i===i&&t.k===k);
-let allowed=S.markets.map((m,j)=>({m,j})).filter(x=>!placed.some(t=>t.dest===x.j));
-let typeOptions=placed.length?(placed[0].type==='real'?'<option value="bluff">Bluff</option>':'<option value="real">Commitment</option>'):'<option value="real">Commitment</option><option value="bluff">Bluff</option>';
-return '<section><h2>4. Europe — Ship Manifests</h2><p>Each loaded boat has its own commitment and optional bluff. Each circuit goes clockwise, one marker per boat. All markers remain face down until reveal.</p><div class="turnbox"><b>Pass '+e.pass+' of 2</b> · '+S.players[i].name+' · Boat '+(k+1)+' ('+S.players[i].boats[k].cargo+' tonnes)'+(e.pass===2?' · optional':'')+'</div><p>Face-down markers placed: '+e.tokens.length+'</p>'+
- (i===0?'<label>Port <select id="portChoice">'+allowed.map(x=>'<option value="'+x.j+'">'+x.m.name+' · $'+x.m.price+'</option>').join('')+'</select></label><label>Marker <select id="markerChoice">'+typeOptions+'</select></label><button onclick="euroHuman()">Place face down</button>'+(e.pass===2&&placed.length>0?'<button onclick="euroPass()">Pass</button>':''):'<button onclick="advanceEurope()">Continue</button>')+'</section>'
+const e=S.euro,turn=e.turns[e.cursor];if(!turn)return '';
+const b=shipFor(turn.i,turn.k),placed=e.tokens.filter(t=>t.id===turn.id);
+const allowed=S.markets.map((m,j)=>({m,j})).filter(x=>!placed.some(t=>t.dest===x.j));
+const typeOptions=placed.length?(placed[0].type==='real'?'<option value="bluff">Bluff</option>':'<option value="real">Commitment</option>'):'<option value="real">Commitment</option><option value="bluff">Bluff</option>';
+return '<section><h2>4. Europe — Ship Manifests</h2><p>Every loaded ship places at least one face-down marker. Commit or bluff; the second marker is optional, must be opposite and name another port. Bluff-only ships wait in Europe.</p><div class="turnbox"><b>Pass '+e.pass+' of 2</b> · '+S.players[turn.i].name+' · '+shipName(b)+' ('+b.cargo+' tonnes)'+(e.pass===2?' · optional':'')+'</div><p>Face-down markers placed: '+e.tokens.length+'</p>'+
+(turn.i===0?'<label>Port <select id="portChoice">'+allowed.map(x=>'<option value="'+x.j+'">'+x.m.name+' · $'+x.m.price+'</option>').join('')+'</select></label><label>Marker <select id="markerChoice">'+typeOptions+'</select></label><button onclick="euroHuman()">Place face down</button>'+(e.pass===2&&placed.length>0?'<button onclick="euroPass()">Pass</button>':''):'<button onclick="advanceEurope()">Continue</button>')+'</section>';
 }
+
 function europeResultsHTML(){
- let report=S.euroReport;if(!report)return '';
- let totals=S.players.map((p,i)=>({name:p.name,income:report.boats.filter(b=>b.i===i).reduce((sum,b)=>sum+b.income,0)}));
- let clearings=report.ports.map(m=>'<div class="port"><b>'+S.markets[m.dest].name+'</b><p>'+m.total+' tonnes unloaded</p><small>Listed $'+m.listed+' → clearing $'+m.payout+'/tonne</small></div>').join('');
- let cards=report.boats.map(b=>{
- let destination=b.commit===null?'No commitment':S.markets[b.commit].name;
- let bluff=b.bluff===null?'None':S.markets[b.bluff].name;
- let outcome=b.commit===null?'<p class="payout held"><b>No sale</b> · '+b.cargo+' tonnes remain aboard in Europe.</p>':'<p class="payout">Sold <b>'+b.cargo+' tonnes</b> × $'+b.price+'/tonne = <b>$'+b.income+'</b></p>';
- return '<div class="player manifest-card" style="border-top-color:'+colors[b.i]+'"><b>'+S.players[b.i].name+' · Boat '+(b.k+1)+'</b><p>Cargo arriving: <b>'+b.cargo+'/4 tonnes</b></p><p><span class="manifest-token">COMMIT</span> '+destination+'</p><p><span class="manifest-token bluff">BLUFF</span> '+bluff+'</p>'+outcome+'</div>';
- }).join('');
- return '<section><h2>Europe — Round '+report.round+' Results</h2><p>All face-down markers are revealed. Each boat shows its actual commitment, its bluff (if any), and the money earned at the shared port clearing price.</p><div class="euro-totals"><b>European sale revenue:</b> '+totals.map(t=>t.name+' <b>$'+t.income+'</b>').join(' · ')+'</div>'+(clearings?'<h3>Port clearing prices</h3><div class="port-grid">'+clearings+'</div>':'')+'<h3>Boat-by-boat manifests</h3><div class="grid">'+cards+'</div>'+(S.phase==='euroResults'?'<p><button onclick="finishRound()">Continue to next round</button></p>':'')+'</section>';
+const report=S.euroReport;if(!report)return '';
+const totals=S.players.map((p,i)=>({name:p.name,income:report.boats.filter(b=>b.i===i).reduce((sum,b)=>sum+b.income,0)}));
+const clearings=report.ports.map(m=>'<div class="port"><b>'+S.markets[m.dest].name+'</b><p>'+m.total+' tonnes unloaded</p><small>Listed $'+m.listed+' → clearing $'+m.payout+'/tonne</small></div>').join('');
+const cards=report.boats.map(b=>{
+const destination=b.commit===null?'No commitment':S.markets[b.commit].name;
+const bluff=b.bluff===null?'None':S.markets[b.bluff].name;
+const outcome=b.commit===null?'<p class="payout held"><b>No sale</b> · '+b.cargo+' tonnes remain aboard in Europe.</p>':'<p class="payout">Sold <b>'+b.cargo+' tonnes</b> × $'+b.price+'/tonne = <b>$'+b.income+'</b>. Ship returned to charter pool.</p>';
+return '<div class="player manifest-card" style="border-top-color:'+colors[b.i]+'"><b>'+S.players[b.i].name+' · Ship '+b.id+' ('+b.cap+'t)</b><p>Cargo arriving: <b>'+b.cargo+'/'+b.cap+' tonnes</b></p><p><span class="manifest-token">COMMIT</span> '+destination+'</p><p><span class="manifest-token bluff">BLUFF</span> '+bluff+'</p>'+outcome+'</div>';
+}).join('');
+return '<section><h2>Europe — Round '+report.round+' Results</h2><p>Unloading ends each voyage; the empty ship is offered for a new charter after these results.</p><div class="euro-totals"><b>European sale revenue:</b> '+totals.map(t=>t.name+' <b>$'+t.income+'</b>').join(' · ')+'</div>'+(clearings?'<h3>Port clearing prices</h3><div class="port-grid">'+clearings+'</div>':'')+'<h3>Boat-by-boat manifests</h3><div class="grid">'+cards+'</div>'+(S.phase==='euroResults'?'<p><button onclick="finishRound()">Continue to charter auctions</button></p>':'')+'</section>';
 }
 
 function render(){
-if(!S)return;let p=S.players[0],a=document.getElementById('app');
+if(!S)return;
+const p=S.players[0],a=document.getElementById('app');
 document.getElementById('status').textContent=' Round '+S.round+' · '+S.phase;
-let out='<section><h2>Turn Order</h2><p><b>First Player marker:</b> <span style="color:'+colors[S.firstPlayer]+';font-weight:bold">◆ '+S.players[S.firstPlayer].name+'</span> · Clockwise: '+clockwise().map(i=>(i===S.firstPlayer?'◆ ':'')+S.players[i].name).join(' → ')+'</p><small>Peru seller ties: earlier in turn order first. Buyer ties: later in turn order first. Marker advances after Europe resolves.</small></section><section><h2>Merchant Houses</h2><div class="grid">'+S.players.map((x,i)=>'<div class="player" style="border-top:5px solid '+colors[i]+'"><b>'+x.name+'</b><p>Cash '+money(x.cash)+' · Island reserve '+(S.exhausted?'Exhausted':i===0?x.reserve:'Hidden')+' · Peru stock '+x.stock+'</p>'+ships(x)+'</div>').join('')+'</div></section>';
+let out='<section><h2>Turn Order</h2><p><b>First Player marker:</b> <span style="color:'+colors[S.firstPlayer]+';font-weight:bold">◆ '+S.players[S.firstPlayer].name+'</span> · Clockwise: '+clockwise().map(i=>(i===S.firstPlayer?'◆ ':'')+S.players[i].name).join(' → ')+'</p><small>Peru seller ties: earlier in turn order first. Buyer ties: later in turn order first. Charter ties: earlier in turn order first.</small></section>'+
+'<section><h2>Merchant Houses</h2><div class="grid">'+S.players.map((x,i)=>'<div class="player" style="border-top:5px solid '+colors[i]+'"><b>'+x.name+'</b><p>Cash '+money(x.cash)+' · Island reserve '+(S.exhausted?'Exhausted':i===0?x.reserve:'Hidden')+' · Peru stock '+x.stock+'</p>'+ships(x,i)+'</div>').join('')+'</div></section>';
 out+=boardHTML();out+=portHTML();
-if(S.phase==='produce')out+='<section><h2>1. Commit Extraction</h2><p>Secretly choose 0–4 tonnes to extract (up to your remaining reserve). Every player holds out a closed hand; all quantities are revealed together. If the total is 2 tonnes or fewer, extraction ends permanently.</p><input id="extract" type="number" min="0" max="'+Math.min(4,p.reserve)+'" value="'+Math.min(3,p.reserve)+'"><button onclick="produce()">Hold out your hand</button></section>';
-if(S.phase==='extractReveal')out+='<section><h2>1. Reveal Extraction</h2><p>All '+S.players.length+' players have committed. Their hands stay closed until the simultaneous reveal.</p><div class="grid">'+S.players.map((x,i)=>'<div class="player" style="border-left:5px solid '+colors[i]+'"><b>'+x.name+'</b> · ✊ Committed</div>').join('')+'</div><button onclick="revealExtraction()">Reveal all hands</button></section>';
-if(S.phase==='peru'){let c=marketConditions();out+='<section><h2>2. Peru Market</h2><p><b>On the docks:</b> '+c.supply+' tonnes from '+c.sellers+' sellers · '+c.capacity+' tonnes of open capacity across '+c.buyers+' boats.</p><p>Set a minimum selling price (Precio) and an offer to buy (Oferta). Buyers pay their own offer. Highest offer resolves against lowest ask. Equal values use turn order; later buyers resolve first.</p><label>Precio <input id="ask" type="number" min="1" max="25" value="7"></label><label>Oferta <input id="bid" type="number" min="1" max="25" value="10"></label><button onclick="peru()">Reveal and clear market</button></section>'}
-if(S.phase==='marketResolve'){let m=S.market;
-out+='<section><h2>Peru Market — Live Resolution</h2><p>Cheapest sellers on the left; highest buying offers first on the right. Buyers pay their offered price.</p><div class="grid"><div><h3>Islands · Precio</h3>'+m.asks.map(x=>'<div class="player" style="border-left:6px solid '+colors[x.i]+'"><b>'+S.players[x.i].name+'</b> · minimum $'+x.price+' / tonne<br>'+cubes(x.left)+' <b>'+x.left+' tonnes</b></div>').join('')+'</div><div><h3>Ships · Oferta</h3>'+m.bids.map((x,i)=>'<div class="player" style="border-left:6px solid '+colors[x.i]+';'+(i===m.cursor?'background:#f8e1a4':'')+'"><b>'+S.players[x.i].name+' Boat '+(x.k+1)+'</b> · offer $'+x.price+' / tonne<br>Loaded '+S.players[x.i].boats[x.k].cargo+'/4 tonnes'+(i===m.cursor?' · <b>NEXT</b>':'')+'</div>').join('')+'</div></div><p><b>Next:</b> '+marketNextText()+'</p><button onclick="marketStep()">Resolve next offer</button><button onclick="marketAll()">Resolve all</button><h3>Transactions</h3>'+m.history.map(x=>'<p>'+x+'</p>').join('')+'</section>'}
-if(S.phase==='finalSail')out+='<section><h2>Final Voyage · Movement '+(3-S.finalMoves)+' of 2</h2><p>The docks are closed. Loaded boats in Peru depart automatically; boats at sea advance toward Europe. After this movement, the European market opens.</p><button onclick="sail()">Advance final voyage</button></section>';
-if(S.phase==='sail')out+='<section><h2>3. Departures</h2><p>'+(S.docksClosed?'Docks closed: every loaded boat departs automatically for its final voyage.':'Boats move one sea region each round. A boat in Peru can stay to load, or depart. Boats in Europe unload through the port market.')+'</p>'+(S.docksClosed?'':p.boats.map((b,i)=>'<p>Boat '+(i+1)+' ('+b.cargo+'/4) '+(b.zone===0?'<label><input type="checkbox" id="depart'+i+'" '+(b.cargo?'checked':'')+'> Depart Peru</label>':'Moves onward automatically')+'</p>').join(''))+'<button onclick="sail()">Move boats</button></section>';
+if(S.phase==='charter'||S.phase==='charterReveal')out+=charterHTML();
+if(S.phase==='produce')out+='<section><h2>1. Commit Extraction</h2><p>Secretly choose 0–4 tonnes to extract (up to remaining reserves). All houses reveal together. If the total is 2 tonnes or fewer, extraction ends permanently.</p><input id="extract" type="number" min="0" max="'+Math.min(4,p.reserve)+'" value="'+Math.min(3,p.reserve)+'"><button onclick="produce()">Hold out your hand</button></section>';
+if(S.phase==='extractReveal')out+='<section><h2>1. Reveal Extraction</h2><div class="grid">'+S.players.map((x,i)=>'<div class="player" style="border-left:5px solid '+colors[i]+'"><b>'+x.name+'</b> · ✊ Committed</div>').join('')+'</div><button onclick="revealExtraction()">Reveal all hands</button></section>';
+if(S.phase==='peru'){let c=marketConditions();out+='<section><h2>2. Peru Market</h2><p><b>On docks:</b> '+c.supply+' tonnes from '+c.sellers+' sellers · '+c.capacity+' tonnes of open capacity across '+c.buyers+' chartered ships.</p><p>Set selling minimum (Precio) and buying offer (Oferta). Highest buyer offers resolve against lowest asks. Buyers pay their own offer. If no chartered ships have reached Peru yet, dock stock remains for future rounds.</p><label>Precio <input id="ask" type="number" min="1" max="25" value="7"></label><label>Oferta <input id="bid" type="number" min="1" max="25" value="10"></label><button onclick="peru()">Reveal and clear market</button></section>'}
+if(S.phase==='marketResolve'){
+ const m=S.market;
+ out+='<section><h2>Peru Market — Live Resolution</h2><p>Cheapest sellers on the left; highest buying offers first on the right. Buyers pay their full offer.</p><div class="grid"><div><h3>Islands · Precio</h3>'+m.asks.map(x=>'<div class="player" style="border-left:6px solid '+colors[x.i]+'"><b>'+S.players[x.i].name+'</b> · minimum $'+x.price+' / tonne<br>'+cubes(x.left)+' <b>'+x.left+' tonnes</b></div>').join('')+'</div><div><h3>Ships · Oferta</h3>'+m.bids.map((x,j)=>{const boat=S.boats.find(b=>b.id===x.id);return '<div class="player" style="border-left:6px solid '+colors[x.i]+';'+(j===m.cursor?'background:#f8e1a4':'')+'"><b>'+S.players[x.i].name+' Ship '+x.id+'</b> · offer $'+x.price+' / tonne<br>Loaded '+boat.cargo+'/'+boat.cap+' tonnes'+(j===m.cursor?' · <b>NEXT</b>':'')+'</div>'}).join('')+'</div></div><p><b>Next:</b> '+marketNextText()+'</p><button onclick="marketStep()">Resolve next offer</button><button onclick="marketAll()">Resolve all</button><h3>Transactions</h3>'+m.history.map(x=>'<p>'+x+'</p>').join('')+'</section>';
+}
+if(S.phase==='finalSail')out+='<section><h2>Final Voyage · Movement '+(3-S.finalMoves)+' of 2</h2><p>Docks are closed. Loaded ships in Peru depart automatically; ships at sea continue toward Europe.</p><button onclick="sail()">Advance final voyage</button></section>';
+if(S.phase==='sail')out+='<section><h2>3. Departures</h2><p>Each hired ship sails one region each round. New charters depart Europe for the South Atlantic. A loaded ship in Peru may depart, or wait to fill its hold.</p>'+
+(S.docksClosed?'':ownedShips(0).filter(b=>b.zone===0).map(b=>'<p>'+shipName(b)+' ('+b.cargo+'/'+b.cap+'t) <label><input type="checkbox" id="depart'+b.id+'" '+(b.cargo?'checked':'')+'> Depart Peru</label></p>').join(''))+
+'<button onclick="sail()">Move ships</button></section>';
 if(S.phase==='europe')out+=euroUI();
- if(S.phase==='euroResults'||S.phase==='end'&&S.euroReport)out+=europeResultsHTML();
-if(S.exhausted)out+='<section><b>Reserves exhausted.</b> '+(S.docksClosed?'Island docks closed. '+S.finalMoves+' final ship movement(s) remaining.':'No more extraction. Existing dock stock can still be traded until a Peru market has no sales.')+'</section>';
-if(S.phase==='end')out+='<section><h2>Game over</h2><p>The docks are closed and the final European sales have resolved. Highest cash wins.</p><h3>'+[...S.players].sort((a,b)=>b.cash-a.cash).map(x=>x.name+': '+money(x.cash)).join(' · ')+'</h3><button onclick="start()">Play again</button></section>';
+if(S.phase==='euroResults'||S.phase==='end'&&S.euroReport)out+=europeResultsHTML();
+if(S.exhausted)out+='<section><b>Reserves exhausted.</b> '+(S.docksClosed?'Island docks closed. '+S.finalMoves+' final ship movement(s) remaining.':'No further extraction. Existing dock stock remains tradable until a Peru round without sales.')+'</section>';
+if(S.phase==='end')out+='<section><h2>Game over</h2><p>The final European sales have resolved. Highest cash wins.</p><h3>'+[...S.players].sort((a,b)=>b.cash-a.cash).map(x=>x.name+': '+money(x.cash)).join(' · ')+'</h3><button onclick="start()">Play again</button></section>';
 a.innerHTML=out;
 }
+
 function produce(){
 let p=S.players[0],v=Math.max(0,Math.min(4,p.reserve,Math.floor(+document.getElementById('extract').value||0)));
 S.commitments=[v,...S.players.slice(1).map(q=>Math.min(q.reserve,q.stock>5?1:2+Math.floor(Math.random()*3)))];
@@ -176,25 +290,21 @@ S.commitments=null;
 if(total<=2){S.exhausted=true;note('Reserves exhausted: total extraction was '+total+' tonnes (2 or fewer). No further extraction; existing island docks remain open until a round has no Peru sales.')}
 S.phase='peru';render()}
 function marketConditions(){
-let supply=S.players.reduce((n,p)=>n+p.stock,0);
-let sellers=S.players.filter(p=>p.stock>0).length;
-let openBoats=S.players.flatMap(p=>p.boats.filter(b=>b.zone===0&&b.cargo<4).map(b=>({cash:p.cash,free:4-b.cargo})));
-let capacity=openBoats.reduce((n,b)=>n+b.free,0),buyers=openBoats.length;
-// Both tonnes and the number of competing houses/ships matter. All of these are public before offers are revealed.
-let volumePressure=Math.log2((supply+2)/(capacity+2));
-let competitionPressure=Math.log2((sellers+1)/(buyers+1));
-let pressure=Math.max(-2,Math.min(2,volumePressure*.75+competitionPressure*.25));
-// A high reserve price is worthless when the boats can't afford even a typical load.
-let budgets=openBoats.map(b=>Math.floor(b.cash/Math.min(4,b.free))).sort((a,b)=>a-b);
-let typicalBudget=budgets.length?budgets[Math.floor((budgets.length-1)/2)]:0;
-let bestEuropean=Math.max(...S.markets.map(m=>m.price));
-// Two tonnes occupy each price level. A half-filled level makes the next tonne matter.
-let existingCargo=Math.max(0,...openBoats.map(b=>4-b.free));
-let expectedDelivery=Math.min(4,Math.max(1,supply+existingCargo));
-let bestExpectedPayout=Math.max(...S.markets.map(m=>Math.max(1,m.price-Math.floor((m.fill+expectedDelivery)/2))));
-let maxPurchasePrice=Math.max(1,bestExpectedPayout-1); // Aim for $1 profit; all offers have a $1 floor.
+const supply=S.players.reduce((n,p)=>n+p.stock,0),sellers=S.players.filter(p=>p.stock>0).length;
+const openBoats=S.boats.filter(b=>b.owner!==null&&b.zone===0&&b.cargo<b.cap).map(b=>({i:b.owner,free:b.cap-b.cargo,cap:b.cap,cargo:b.cargo,cash:S.players[b.owner].cash}));
+const capacity=openBoats.reduce((n,b)=>n+b.free,0),buyers=openBoats.length;
+const volumePressure=Math.log2((supply+2)/(capacity+2)),competitionPressure=Math.log2((sellers+1)/(buyers+1));
+const pressure=Math.max(-2,Math.min(2,volumePressure*.75+competitionPressure*.25));
+const budgets=openBoats.map(b=>Math.floor(b.cash/Math.min(b.cap,b.free))).sort((a,b)=>a-b);
+const typicalBudget=budgets.length?budgets[Math.floor((budgets.length-1)/2)]:0;
+const bestEuropean=Math.max(...S.markets.map(m=>m.price));
+const existingCargo=Math.max(0,...openBoats.map(b=>b.cargo));
+const expectedDelivery=Math.min(Math.max(...S.boats.map(b=>b.cap)),Math.max(1,supply+existingCargo));
+const bestExpectedPayout=Math.max(...S.markets.map(m=>Math.max(1,m.price-Math.floor((m.fill+expectedDelivery)/2))));
+const maxPurchasePrice=Math.max(1,bestExpectedPayout-1);
 return {supply,sellers,capacity,buyers,pressure,typicalBudget,bestEuropean,expectedDelivery,maxPurchasePrice};
 }
+
 function botAsk(q,c){
 if(c.buyers===0)return Math.min(9,c.maxPurchasePrice);
 let urgency=(q.cash<12?2:q.cash<25?1:0)+(q.stock>=7?2:q.stock>=4?1:0);
@@ -208,39 +318,43 @@ price=Math.min(price,Math.max(1,c.typicalBudget),competitiveCeiling);
 return Math.max(1,Math.min(25,price));
 }
 function botBid(q,c){
-let free=q.boats.reduce((n,b)=>n+(b.zone===0?4-b.cargo:0),0);
+const i=S.players.indexOf(q),boats=S.boats.filter(b=>b.owner===i&&b.zone===0&&b.cargo<b.cap);
+const free=boats.reduce((n,b)=>n+b.cap-b.cargo,0);
 if(free===0||q.cash<1)return 1;
-let affordable=Math.max(1,Math.floor(q.cash/Math.min(4,free)));
-// Abundant dock stock lets buyers bid less; scarce stock makes them compete, subject to cash and resale margins.
-let target=Math.min(12,c.maxPurchasePrice)-Math.round(c.pressure*4);
+const smallest=Math.min(...boats.map(b=>b.cap-b.cargo)),affordable=Math.max(1,Math.floor(q.cash/Math.max(1,smallest)));
+const target=Math.min(12,c.maxPurchasePrice)-Math.round(c.pressure*4);
 return Math.max(1,Math.min(25,c.maxPurchasePrice,affordable,target));
 }
+
 function peru(){
-let ask=Math.max(1,+document.getElementById('ask').value||1),bid=Math.max(1,+document.getElementById('bid').value||1);
-let conditions=marketConditions();
-let asks=S.players.map((q,i)=>({i,price:i?botAsk(q,conditions):ask,left:q.stock})).filter(x=>x.left>0).sort((a,b)=>a.price-b.price||priority(a.i)-priority(b.i));
-let bids=[];S.players.forEach((q,i)=>q.boats.forEach((b,k)=>{if(b.zone===0&&b.cargo<4)bids.push({i,k,price:i?botBid(q,conditions):bid})}));
-bids.sort((a,b)=>b.price-a.price||priority(b.i)-priority(a.i));
-S.market={asks,bids,cursor:0,sales:0,history:[]};S.phase='marketResolve';note('Peru offers revealed: '+asks.map(x=>S.players[x.i].name+' asks $'+x.price).join('; '));render()
+const ask=Math.max(1,+document.getElementById('ask').value||1),bid=Math.max(1,+document.getElementById('bid').value||1);
+const conditions=marketConditions();
+const asks=S.players.map((q,i)=>({i,price:i?botAsk(q,conditions):ask,left:q.stock})).filter(x=>x.left>0).sort((a,b)=>a.price-b.price||priority(a.i)-priority(b.i));
+const bids=S.boats.filter(b=>b.owner!==null&&b.zone===0&&b.cargo<b.cap).map(b=>({i:b.owner,id:b.id,price:b.owner===0?bid:botBid(S.players[b.owner],conditions)}));
+bids.sort((a,b)=>b.price-a.price||priority(b.i)-priority(a.i)||a.id-b.id);
+S.market={asks,bids,cursor:0,sales:0,history:[]};S.phase='marketResolve';
+note('Peru offers revealed: '+asks.map(x=>S.players[x.i].name+' asks $'+x.price).join('; '));render();
 }
+
 function marketNextText(){
-let m=S.market,b=m.bids[m.cursor];if(!b)return 'Market complete.';
-let s=m.asks.find(x=>x.left>0&&x.price<=b.price);
-if(!s)return S.players[b.i].name+' Boat '+(b.k+1)+' has no eligible seller at $'+b.price+'.';
-return S.players[b.i].name+' Boat '+(b.k+1)+' offers $'+b.price+'; cheapest eligible seller is '+S.players[s.i].name+' asking $'+s.price+'.'
+const m=S.market,b=m.bids[m.cursor];if(!b)return 'Market complete.';
+const sell=m.asks.find(x=>x.left>0&&x.price<=b.price);
+if(!sell)return S.players[b.i].name+' Ship '+b.id+' has no eligible seller at $'+b.price+'.';
+return S.players[b.i].name+' Ship '+b.id+' offers $'+b.price+'; cheapest eligible seller is '+S.players[sell.i].name+' asking $'+sell.price+'.';
 }
+
 function marketStep(){
-let m=S.market,b=m.bids[m.cursor];
-if(!b){finishMarket();return}
-let buyer=S.players[b.i],boat=buyer.boats[b.k],s=m.asks.find(x=>x.left>0&&x.price<=b.price);
-let qty=s?Math.min(s.left,4-boat.cargo,Math.floor(buyer.cash/b.price)):0;
-if(qty>0){let seller=S.players[s.i];buyer.cash-=qty*b.price;seller.cash+=qty*b.price;seller.stock-=qty;s.left-=qty;boat.cargo+=qty;
- m.sales++;
-let line=buyer.name+' Boat '+(b.k+1)+' buys '+qty+' tonnes from '+seller.name+' at $'+b.price+' = $'+qty*b.price+'.';m.history.unshift(line);note(line)}
-else m.history.unshift(buyer.name+' Boat '+(b.k+1)+' cannot purchase at $'+b.price+'.');
-m.cursor++;
-if(m.cursor>=m.bids.length){finishMarket();return}render()
+const m=S.market,b=m.bids[m.cursor];if(!b){finishMarket();return}
+const buyer=S.players[b.i],boat=S.boats.find(x=>x.id===b.id),sell=m.asks.find(x=>x.left>0&&x.price<=b.price);
+const qty=sell?Math.min(sell.left,boat.cap-boat.cargo,Math.floor(buyer.cash/b.price)):0;
+if(qty>0){
+const seller=S.players[sell.i];buyer.cash-=qty*b.price;seller.cash+=qty*b.price;seller.stock-=qty;sell.left-=qty;boat.cargo+=qty;m.sales++;
+const line=buyer.name+' Ship '+b.id+' buys '+qty+' tonnes from '+seller.name+' at $'+b.price+' = $'+qty*b.price+'.';
+m.history.unshift(line);note(line);
+}else m.history.unshift(buyer.name+' Ship '+b.id+' cannot purchase at $'+b.price+'.');
+m.cursor++;if(m.cursor>=m.bids.length){finishMarket();return}render();
 }
+
 function finishMarket(){
 note('Peru market cleared.');
 if(S.exhausted&&!S.docksClosed&&S.market.sales===0){
@@ -251,36 +365,46 @@ S.phase='sail';render()
 }
 function marketAll(){while(S.phase==='marketResolve')marketStep()}
 function initEurope(){
-// Each player places only one marker before the next player, even with two loaded boats.
-let turns=[];for(let k=0;k<2;k++)clockwise().forEach(i=>{let b=S.players[i].boats[k];if(b&&b.zone===2&&b.cargo>0)turns.push({i,k})});
-if(!turns.length){note('No ships in European ports.');finishRound();return}
-S.euro={turns,cursor:0,pass:1,tokens:[]};S.phase='europe';advanceEurope()
+const turns=[];for(let k=0;k<2;k++)clockwise().forEach(i=>{
+const boat=shipFor(i,k);
+if(boat&&boat.zone===2&&boat.cargo>0)turns.push({i,k,id:boat.id});
+});
+if(!turns.length){note('No loaded ships in European ports.');finishRound();return}
+S.euro={turns,cursor:0,pass:1,tokens:[]};S.phase='europe';advanceEurope();
 }
+
 function advanceEurope(){
 let e=S.euro;if(!e)return;
 if(e.cursor>=e.turns.length){if(e.pass===1){e.pass=2;e.cursor=0}else{resolveEurope();return}}
 let turn=e.turns[e.cursor];if(turn.i!==0){botPlace(turn.i,turn.k);return}render()
 }
 function botPlace(i,k){
-let e=S.euro,existing=e.tokens.filter(t=>t.i===i&&t.k===k);
-if(e.pass===2&&existing.some(t=>t.type==='real')&&Math.random()<.22){e.cursor++;advanceEurope();return}
-let available=S.markets.map((m,j)=>j).filter(j=>!existing.some(t=>t.dest===j));
-let sorted=available.sort((a,b)=>{
-let cargo=S.players[i].boats[k].cargo;
-return (S.markets[b].price-Math.floor((S.markets[b].fill+cargo)/2))-(S.markets[a].price-Math.floor((S.markets[a].fill+cargo)/2));
-});
-let dest=sorted[Math.min(sorted.length-1,Math.floor(Math.random()*Math.min(3,sorted.length)))];
-let type=e.pass===1?(Math.random()<.7?'real':'bluff'):(existing[0].type==='real'?'bluff':'real');
-e.tokens.push({i,k,dest,type});note(S.players[i].name+' Boat '+(k+1)+' places a face-down marker at '+S.markets[dest].name);
-e.cursor++;advanceEurope()
+const e=S.euro,boat=shipFor(i,k),existing=e.tokens.filter(t=>t.id===boat.id);
+if(e.pass===2&&Math.random()<.32){e.cursor++;advanceEurope();return}
+const available=S.markets.map((m,j)=>j).filter(j=>!existing.some(t=>t.dest===j));
+const sorted=available.sort((a,b)=>
+(S.markets[b].price-Math.floor((S.markets[b].fill+boat.cargo)/2))-(S.markets[a].price-Math.floor((S.markets[a].fill+boat.cargo)/2)));
+const dest=sorted[Math.min(sorted.length-1,Math.floor(Math.random()*Math.min(3,sorted.length)))];
+const type=e.pass===1?(Math.random()<.75?'real':'bluff'):(existing[0].type==='real'?'bluff':'real');
+e.tokens.push({i,k,id:boat.id,dest,type});
+note(S.players[i].name+' '+shipName(boat)+' places a face-down marker at '+S.markets[dest].name);
+e.cursor++;advanceEurope();
 }
+
 function euroHuman(){
-let e=S.euro,turn=e.turns[e.cursor],dest=+document.getElementById('portChoice').value,type=document.getElementById('markerChoice').value;
-if(e.tokens.some(t=>t.i===turn.i&&t.k===turn.k&&t.dest===dest)){alert('This boat must use a different port for its second marker.');return}
-e.tokens.push({i:turn.i,k:turn.k,dest,type});note('Yellow Boat '+(turn.k+1)+' places a face-down marker at '+S.markets[dest].name);
-e.cursor++;advanceEurope()
+const e=S.euro,turn=e.turns[e.cursor],dest=+document.getElementById('portChoice').value,type=document.getElementById('markerChoice').value;
+if(e.tokens.some(t=>t.id===turn.id&&t.dest===dest)){alert('This ship must use a different port for its second marker.');return}
+e.tokens.push({i:turn.i,k:turn.k,id:turn.id,dest,type});
+note('Yellow Ship '+turn.id+' places a face-down marker at '+S.markets[dest].name);
+e.cursor++;advanceEurope();
 }
-function euroPass(){if(S.euro.pass!==2)return;let t=S.euro.turns[S.euro.cursor];if(!S.euro.tokens.some(x=>x.i===t.i&&x.k===t.k))return;note('Yellow Boat '+(t.k+1)+' passes on second marker.');S.euro.cursor++;advanceEurope()}
+
+function euroPass(){
+if(S.euro.pass!==2)return;
+const e=S.euro,t=e.turns[e.cursor];if(!e.tokens.some(x=>x.id===t.id))return;
+note('Yellow Ship '+t.id+' passes on second marker.');e.cursor++;advanceEurope();
+}
+
 function fillPort(m,tonnes){
 let filled=m.fill+tonnes;
 m.price=Math.max(1,m.price-Math.floor(filled/2));
@@ -288,31 +412,39 @@ m.fill=filled%2; // Carry a single occupied space into the next sale, even acros
 return m.price;
 }
 function resolveEurope(){
-let e=S.euro,deliveries=[];
-note('Manifests revealed: '+e.tokens.map(t=>S.players[t.i].name+' Boat '+(t.k+1)+' '+(t.type==='real'?'COMMITMENT':'BLUFF')+' at '+S.markets[t.dest].name).join('; '));
-let boats=e.turns.map(t=>{
-let real=e.tokens.find(x=>x.i===t.i&&x.k===t.k&&x.type==='real');
- let bluff=e.tokens.find(x=>x.i===t.i&&x.k===t.k&&x.type==='bluff');
-let boat=S.players[t.i].boats[t.k];
- let result={i:t.i,k:t.k,cargo:boat.cargo,commit:real?real.dest:null,bluff:bluff?bluff.dest:null,price:0,income:0};
- if(!real){note(S.players[t.i].name+' Boat '+(t.k+1)+' placed only a bluff; cargo waits in Europe.');return result}
+const e=S.euro,deliveries=[];
+note('Manifests revealed: '+e.tokens.map(t=>S.players[t.i].name+' Ship '+t.id+' '+(t.type==='real'?'COMMITMENT':'BLUFF')+' at '+S.markets[t.dest].name).join('; '));
+const boats=e.turns.map(t=>{
+ const real=e.tokens.find(x=>x.id===t.id&&x.type==='real'),bluff=e.tokens.find(x=>x.id===t.id&&x.type==='bluff');
+ const boat=S.boats.find(b=>b.id===t.id);
+ const result={i:t.i,k:t.k,id:t.id,cap:boat.cap,cargo:boat.cargo,commit:real?real.dest:null,bluff:bluff?bluff.dest:null,price:0,income:0};
+ if(!real){note(S.players[t.i].name+' Ship '+t.id+' placed only a bluff; cargo waits in Europe.');return result}
  deliveries.push({i:t.i,b:boat,dest:real.dest,result});return result;
 });
-let portResults=[];
+const portResults=[];
 S.markets.forEach((m,j)=>{
-let ds=deliveries.filter(d=>d.dest===j),total=ds.reduce((sum,d)=>sum+d.b.cargo,0);
+const ds=deliveries.filter(d=>d.dest===j),total=ds.reduce((sum,d)=>sum+d.b.cargo,0);
 if(!ds.length)return;
-let listed=m.price,previousFill=m.fill,payout=fillPort(m,total);
- portResults.push({dest:j,listed,previousFill,total,payout});
+const listed=m.price,previousFill=m.fill,payout=fillPort(m,total);
+portResults.push({dest:j,listed,previousFill,total,payout});
 note(m.name+': listed $'+listed+', '+total+' tonnes unloaded into two-tonne price levels ('+previousFill+' previously filled) = $'+payout+' per tonne.');
- ds.forEach(d=>{let gain=payout*d.b.cargo;d.result.price=payout;d.result.income=gain;S.players[d.i].cash+=gain;note(S.players[d.i].name+' Boat '+(d.result.k+1)+' sells '+d.b.cargo+' tonnes at '+m.name+' for $'+gain+' ($'+payout+'/tonne)'+(d.result.bluff!==null?'; bluffed at '+S.markets[d.result.bluff].name:''));d.b.cargo=0;d.b.zone=3});
+ds.forEach(d=>{
+const gain=payout*d.b.cargo;d.result.price=payout;d.result.income=gain;S.players[d.i].cash+=gain;
+note(S.players[d.i].name+' Ship '+d.b.id+' sells '+d.b.cargo+' tonnes at '+m.name+' for $'+gain+' ($'+payout+'/tonne). Voyage ends; charter pawn released.');
+d.b.cargo=0;d.b.owner=null;d.b.pawn=null;d.b.zone=2;
 });
- S.euroReport={round:S.round,boats,ports:portResults};S.euro=null;S.phase='euroResults';render()
+});
+S.euroReport={round:S.round,boats,ports:portResults};S.euro=null;S.phase='euroResults';render();
 }
+
 function finishRound(){
+if(!S.docksClosed&&!S.auctionReady){
+const waiting=S.boats.some(b=>b.owner===null&&b.zone===2&&b.cargo===0);
+if(waiting){beginCharter('finishRound');return}
+}
+S.auctionReady=false;
 S.firstPlayer=(S.firstPlayer+1)%S.players.length;
 note('First Player marker advances to '+S.players[S.firstPlayer].name+'.');
-// Each port consumes two tonnes. Both spaces are cleared, so even a half-filled level stays half-filled.
 S.markets.forEach(m=>{m.price=Math.min(25,m.price+1)});
 note('European ports consume 2 tonnes each. Listed prices recover by up to $1 (maximum $25); half-filled spaces carry forward.');
 if(S.finalMoves>0){
@@ -320,19 +452,23 @@ S.finalMoves--;
 if(S.finalMoves===0){S.phase='end';note('Final European sale complete. The Guano Age ends.')}
 else{S.round++;S.phase='finalSail';note('One final ship movement remains.')}
 }else{S.round++;S.phase=S.exhausted?'peru':'produce'}
-render()
+render();
 }
+
 function sail(){
-let final=S.docksClosed;
-S.players.forEach((p,i)=>p.boats.forEach((b,k)=>{
-if(b.zone===0){
-let depart=final?b.cargo>0:(i===0?document.getElementById('depart'+k).checked:b.cargo>=3);
-if(depart&&b.cargo)b.zone=1
+const final=S.docksClosed;
+S.boats.forEach(b=>{
+if(b.owner===null)return;
+if(b.zone===2){if(b.cargo===0&&!final)b.zone=3;}
+else if(b.zone===3){if(!final)b.zone=0;}
+else if(b.zone===0){
+const depart=final?b.cargo>0:(b.owner===0?Boolean(document.getElementById('depart'+b.id)?.checked):b.cargo>=Math.min(3,b.cap));
+if(depart&&b.cargo>0)b.zone=1;
 }else if(b.zone===1)b.zone=2;
-else if(b.zone===3&&!final)b.zone=0
-}));
-note((final?'Final voyage: ':'Ships advance. ')+S.players.reduce((a,p)=>a+p.boats.filter(b=>b.zone===2&&b.cargo>0).length,0)+' loaded boats in Europe.');
-initEurope()
+});
+note((final?'Final voyage: ':'Ships advance. ')+S.boats.filter(b=>b.zone===2&&b.owner!==null&&b.cargo>0).length+' loaded ships in Europe.');
+initEurope();
 }
+
 start();
 </script></html>
