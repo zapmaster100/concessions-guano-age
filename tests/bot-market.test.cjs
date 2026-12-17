@@ -6,7 +6,7 @@ const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
 const script=html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
 assert.ok(script,'game script exists');
 
-function game(n=3){
+function game(n=3,opening=false){
  const elements={
   count:{value:String(n)},status:{},app:{},log:{},
   ask:{value:'1'},bid:{value:'5'},extract:{value:'3'},
@@ -15,6 +15,11 @@ function game(n=3){
  const alerts=[];
  const exec=new Function('document','alert',script+'\nreturn {getState:()=>S,evalCode:s=>eval(s)};');
  const runner=exec({getElementById:id=>elements[id]||{value:'0',checked:true}},message=>alerts.push(message));
+ if(!opening){
+  // Set up the familiar charter-auction fixture for pre-existing market tests.
+  runner.evalCode('chooseOpeningShip(S.boats[0].id)');
+  runner.evalCode('S.boats.forEach(b=>{b.owner=null;b.pawn=null;b.zone=2}); beginCharter("produce")');
+ }
  return {state:runner.getState(),eval:runner.evalCode,elements,alerts};
 }
 function botBidsZero(g){g.eval('botCharterBid=(i,b)=>freePawns(i)>0?0:-1')}
@@ -221,10 +226,10 @@ test('exhaustion closes docks only after a zero-sale Peru market',()=>{
  assert.equal(g.state.phase,'sail');
 });
 test('the rules popup explains the new fleet and closed-hand auction',()=>{
- assert.match(html,/Build 017/);
+ assert.match(html,/Build 018/);
  assert.match(html,/id="rulesButton"/);
  assert.match(html,/Two|two charter pawns/);
- assert.match(html,/Charter auctions — closed hands/);
+ assert.match(html,/Opening ship selection and charter auctions/);
  assert.match(html,/including \$0/);
  assert.match(html,/two ships per player minus one/);
 });
@@ -252,5 +257,112 @@ test('automated games complete for three, four and five players without breaking
   }
   assert.equal(g.state.phase,'end','game must finish with '+n+' players');
   assert.ok(g.state.round>=4);
+ }
+});
+
+
+test('Build 018 starts with one first-pawn selection rather than five auctions',()=>{
+ const g=game(3,true);
+ assert.equal(g.state.phase,'setupShips');
+ assert.equal(g.state.setupCursor,0);
+ assert.ok(g.state.boats.every(b=>b.zone===-1&&b.owner===null));
+ assert.match(g.elements.app.innerHTML,/Opening voyage/);
+ assert.match(g.elements.app.innerHTML,/Place first pawn here/);
+ assert.doesNotMatch(g.elements.app.innerHTML,/Shipping Board/);
+});
+test('each merchant receives one free opening charter in first-player order',()=>{
+ const g=game(3,true),ship=g.state.boats.find(b=>b.cap===6);
+ g.eval('chooseOpeningShip('+ship.id+')');
+ assert.equal(g.state.phase,'produce');
+ assert.equal(ship.owner,0);assert.equal(ship.pawn,0);
+ for(let i=0;i<3;i++){
+  assert.equal(g.state.boats.filter(b=>b.owner===i).length,1);
+  assert.equal(g.eval('freePawns('+i+')'),1);
+  assert.equal(g.state.players[i].cash,20);
+ }
+ assert.equal(g.state.auction,null);
+ assert.match(g.elements.app.innerHTML,/Shipping Board/);
+});
+test('3t ships start Peru, 4t South Atlantic, and 5t and 6t Europe at all counts',()=>{
+ for(const n of [3,4,5]){
+  const g=game(n,true);g.eval('chooseOpeningShip(1)');
+  assertFleet(g,n);
+  g.state.boats.forEach(b=>assert.equal(b.zone,b.cap===3?0:b.cap===4?3:2));
+  assert.equal(g.state.boats.filter(b=>b.zone===0).length,1);
+  assert.equal(g.state.boats.filter(b=>b.zone===3).length,2*(n-3)+1);
+  assert.equal(g.state.boats.filter(b=>b.zone===2).length,3);
+ }
+});
+test('players can select any vessel size and always start with one of two pawns assigned',()=>{
+ for(const n of [3,4,5])for(const cap of [3,4,5,6]){
+  const g=game(n,true),b=g.state.boats.find(b=>b.cap===cap);
+  g.eval('chooseOpeningShip('+b.id+')');
+  assert.equal(g.state.phase,'produce');
+  assert.equal(b.owner,0);
+  assert.equal(g.state.boats.filter(x=>x.owner!==null).length,n);
+  assertFleet(g,n);
+ }
+});
+test('a 3t ship in Peru can participate in the first-round Peru market',()=>{
+ const g=game(3,true);g.eval('chooseOpeningShip(1)');
+ assert.equal(g.state.boats[0].zone,0);
+ g.state.players[1].stock=3;g.state.players[0].cash=60;
+ g.eval('peru()');
+ assert.ok(g.state.market.bids.some(x=>x.id===1&&x.i===0));
+});
+test('South Atlantic ships reach Peru after one movement; European ships after two',()=>{
+ const g=game(3,true),big=g.state.boats.find(b=>b.cap===6);
+ g.eval('chooseOpeningShip('+big.id+')');
+ const medium=g.state.boats.find(b=>b.cap===4);
+ assert.equal(medium.zone,3);assert.equal(big.zone,2);
+ g.state.phase='sail';g.eval('sail()');
+ assert.equal(medium.zone,0);assert.equal(big.zone,3);
+ g.state.phase='sail';g.eval('sail()');
+ assert.equal(big.zone,0);
+});
+test('unchartered ships at sea return empty to Europe so no ship is stranded',()=>{
+ const g=game(5,true);
+ g.eval('chooseOpeningShip('+g.state.boats.find(b=>b.cap===6).id+')');
+ const unused=g.state.boats.find(b=>b.owner===null&&b.zone===3);
+ assert.ok(unused,'at least one unchartered 4t ship remains in the South Atlantic');
+ for(const expected of [0,1,2]){
+  g.state.phase='sail';g.eval('sail()');
+  assert.equal(unused.zone,expected);
+  assert.equal(unused.owner,null);
+  assert.equal(unused.cargo,0);
+ }
+});
+test('initialization rules explain staggered ships and the free opening charter',()=>{
+ assert.match(html,/Build 018/);
+ assert.match(html,/place your first pawn on any unclaimed ship/);
+ assert.match(html,/3t ships in Peru/);
+ assert.match(html,/4t ships in the South Atlantic/);
+ assert.match(html,/5t and 6t ships in Europe/);
+ assert.match(html,/Any ships without a charter move empty toward Europe/);
+});
+test('actual staggered-start games complete with every ship size at every player count',()=>{
+ for(const n of [3,4,5])for(const cap of [3,4,5,6]){
+  const g=game(n,true),first=g.state.boats.find(b=>b.cap===cap);
+  g.eval('chooseOpeningShip('+first.id+')');
+  let steps=0;
+  while(g.state.phase!=='end'&&steps++<1200){
+   const s=g.state,phase=s.phase;
+   if(phase==='charter')g.eval('charterBid(0)');
+   else if(phase==='charterReveal')g.eval('nextCharter()');
+   else if(phase==='produce')g.eval('produce()');
+   else if(phase==='extractReveal')g.eval('revealExtraction()');
+   else if(phase==='peru')g.eval('peru()');
+   else if(phase==='marketResolve')g.eval('marketAll()');
+   else if(phase==='sail'||phase==='finalSail')g.eval('sail()');
+   else if(phase==='europe'){
+    const turn=s.euro.turns[s.euro.cursor];
+    assert.equal(turn.i,0);
+    if(s.euro.pass===2)g.eval('euroPass()');else g.eval('euroHuman()');
+   }else if(phase==='euroResults')g.eval('finishRound()');
+   else throw Error('Unexpected phase '+phase);
+   assertFleet(g,n);
+   assert.ok(s.players.every(p=>p.cash>=0));
+  }
+  assert.equal(g.state.phase,'end','game should finish for '+n+'p and '+cap+'t starting ship');
  }
 });
