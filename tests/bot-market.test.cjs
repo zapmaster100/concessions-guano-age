@@ -49,7 +49,7 @@ function assertConcessions(g){
   assert.ok(p.cash>=0);
   for(const c of p.concessions){
    assert.ok(c.remaining>=0&&c.remaining<=c.qty);
-   assert.equal(c.fee,c.qty);
+   assert.equal(c.fee,2*c.qty);
    ids.push(c.id);
   }
  }
@@ -78,20 +78,20 @@ function advanceUntil(g,phase,max=150){
 }
 function ship(g,cap){return g.state.boats.find(b=>b.cap===cap);}
 
-test('Build 020 removes the closed-fist extraction interface',()=>{
- assert.match(html,/Build 020/);
+test('Build 021 maintains automatic concession production',()=>{
+ assert.match(html,/Build 021/);
  assert.match(html,/Automatic concession production/);
  assert.match(html,/no closed-fist extraction/);
  assert.doesNotMatch(html,/Commit Extraction/);
  assert.doesNotMatch(html,/combined extraction of 2 tonnes/);
 });
-test('concession deck is 18 cards in five sizes with exactly proportional fees',()=>{
+test('concession deck is 18 cards in five sizes priced at twice quantity',()=>{
  const g=game(3,{setup:false}),s=g.state;
  assert.equal(s.phase,'setupConcessions');
  assert.equal(s.concessionDeck.length,15);
  assert.equal(s.removedConcessions.length,3);
  assert.deepEqual([...new Set([...s.concessionDeck,...s.removedConcessions].map(x=>x.qty))].sort((a,b)=>a-b),[4,6,8,10,12]);
- assert.ok([...s.concessionDeck,...s.removedConcessions].every(x=>x.fee===x.qty));
+ assert.ok([...s.concessionDeck,...s.removedConcessions].every(x=>x.fee===2*x.qty));
  assertConcessions(g);
 });
 test('identities of the three discarded concessions never appear on screen',()=>{
@@ -104,7 +104,7 @@ test('opening concession costs its owner cash and adds its printed cubes',()=>{
  assert.ok(chosen);
  g.eval('buyConcession('+chosen.id+')');
  const p=g.state.players[0],c=p.concessions[0];
- assert.equal(p.cash,10);assert.equal(c.remaining,10);assert.equal(c.qty,10);
+ assert.equal(p.cash,0);assert.equal(c.remaining,10);assert.equal(c.qty,10);
  assert.equal(g.state.concessionDeck.some(x=>x.id===chosen.id),false);
 });
 test('every merchant receives one different concession in setup turn order',()=>{
@@ -162,7 +162,7 @@ test('an active concession cannot choose to produce zero',()=>{
 });
 test('multiple concessions each produce exactly one, with independent reserves',()=>{
  const g=game(3),p=g.state.players[0];
- p.concessions.push({id:101,qty:4,remaining:4,fee:4},{id:102,qty:6,remaining:6,fee:6});
+ p.concessions.push({id:101,qty:4,remaining:4,fee:8},{id:102,qty:6,remaining:6,fee:12});
  const old=p.concessions.map(c=>c.remaining),stock=p.stock;
  g.eval('automaticProduction()');
  assert.deepEqual(p.concessions.map(c=>c.remaining),old.map(v=>v-1));
@@ -185,7 +185,7 @@ test('75 percent exhaustion threshold rounds upward',()=>{
  for(const [total,want] of [[3,3],[4,3],[5,4],[6,5],[7,6],[9,7],[12,9],[15,12]]){
   const g=game(3);const p=g.state.players[0];
   while(g.state.players.reduce((a,p)=>a+p.concessions.length,0)<total)
-   p.concessions.push({id:200+p.concessions.length,qty:6,remaining:6,fee:6});
+   p.concessions.push({id:200+p.concessions.length,qty:6,remaining:6,fee:12});
   assert.equal(g.eval('concessionStats().threshold'),want);
  }
 });
@@ -225,7 +225,7 @@ test('a player may buy two additional concessions together but never a fourth',(
 });
 test('purchasing requires enough cash, cannot exceed funds or duplicate a card',()=>{
  const g=game(3);g.state.phase='concessionMarket';g.state.purchaseCursor=0;g.state.firstPlayer=0;
- g.state.players[0].cash=4;
+ g.state.players[0].cash=8;
  const expensive=g.state.concessionDeck.find(c=>c.qty>=6).id;
  g.eval('buyConcession('+expensive+')');
  assert.equal(g.state.players[0].concessions.length,1);
@@ -299,6 +299,8 @@ test('charter auction remains one sealed bid per player for all available ships'
 });
 test('highest charter bidder selects first; each winning bidder pays own bid',()=>{
  const g=game(3,{auction:true});g.eval('botCharterBid=(i)=>i===1?8:2');
+ g.state.players[0].cash=20; // Finance an auction bid independently of setup concession choice.
+ const before=g.state.players.map(p=>p.cash);
  g.eval('charterBid(6)');
  assert.deepEqual(g.state.auction.ranked.map(x=>x.i),[1,0,2]);
  g.eval('nextCharter()');
@@ -306,8 +308,8 @@ test('highest charter bidder selects first; each winning bidder pays own bid',()
  const ship=g.state.auction.queue.find(id=>g.state.boats.find(b=>b.id===id).owner===null);
  g.eval('chooseCharterShip('+ship+')');
  assert.equal(g.state.auction.picks[1].i,0);
- assert.equal(g.state.players[1].cash,g.state.players[1].concessions.length?20-g.state.players[1].concessions[0].fee-8:12);
- assert.equal(g.state.players[0].cash,20-g.state.players[0].concessions[0].fee-6);
+ assert.equal(g.state.players[1].cash,before[1]-8);
+ assert.equal(g.state.players[0].cash,before[0]-6);
 });
 test('charter ties use rotating first player, zero bid beats pass',()=>{
  const g=game(3,{auction:true});botBidsZero(g);g.state.firstPlayer=2;
@@ -373,7 +375,7 @@ test('the public rules explain compulsory extraction and card exhaustion',()=>{
  assert.match(html,/turn the public card sideways/);
  assert.match(html,/at least 75% of all purchased concessions/);
  assert.match(html,/Three cards are removed unseen/);
- assert.match(html,/1 per original tonne/);
+ assert.match(html,/2 per original tonne/);
 });
 test('automatic production continues as docks accumulate guano without buyers',()=>{
  const g=game(3),p=g.state.players[0],c=p.concessions[0];
@@ -400,5 +402,42 @@ test('full games remain playable when Yellow buys two more concessions',()=>{
   advanceUntil(g,'end',1500);
   assert.equal(g.state.phase,'end');
   assertConcessions(g);
+ }
+});
+
+test('all concession card fees equal two dollars per tonne',()=>{
+ const g=game(5,{setup:false});
+ for(const c of [...g.state.concessionDeck,...g.state.removedConcessions]){
+  assert.equal(c.fee,c.qty*2);
+ }
+});
+test('opening purchase of 12 tonnes is unaffordable with 20 starting dollars',()=>{
+ const g=game(3,{setup:false}),p=g.state.players[0];
+ const c=g.state.concessionDeck.find(x=>x.qty===12)||
+  {id:99,qty:12,fee:24};
+ if(!g.state.concessionDeck.some(x=>x.id===c.id))g.state.concessionDeck.push(c);
+ g.eval('buyConcession('+c.id+')');
+ assert.equal(p.cash,20);
+ assert.equal(p.concessions.length,0);
+ assert.equal(g.state.phase,'setupConcessions');
+});
+test('opening purchase of 8 tonnes costs 16, leaving four dollars',()=>{
+ const g=game(3,{setup:false}),p=g.state.players[0];
+ const c=g.state.concessionDeck.find(x=>x.qty===8);
+ assert.ok(c);
+ g.eval('buyConcession('+c.id+')');
+ assert.equal(p.cash,4);
+ assert.equal(p.concessions[0].fee,16);
+});
+test('Peru concession purchase remains a fixed upfront cost, not a production tax',()=>{
+ const g=game(3),p=g.state.players[0];
+ const cash=p.cash;
+ g.eval('automaticProduction()');
+ assert.equal(p.cash,cash);
+});
+test('automated opening purchases leave working cash when a 6 tonne card is affordable',()=>{
+ for(const n of [3,4,5]){
+  const g=game(n);
+  g.state.players.slice(1).forEach(p=>assert.ok(p.cash>=6,'Bot should retain $6 opening cash'));
  }
 });

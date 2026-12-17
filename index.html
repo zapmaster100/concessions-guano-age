@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Concessions: The Guano Age — v0.4.0</title>
+<title>Concessions: The Guano Age — v0.4.1</title>
 <style>
 body{font:15px Georgia,serif;background:#eee4ce;color:#32291e;max-width:1150px;margin:auto;padding:22px}
 h1,h2{color:#583b22}button,select,input{font:inherit;padding:7px;margin:3px;border:1px solid #947b58;border-radius:4px;background:#fffaf0}
@@ -62,7 +62,7 @@ small{color:#685b49}.ship{display:inline-block;padding:5px;background:#e8dcc4;ma
 @media(max-width:600px){.opening-fleet{grid-template-columns:repeat(2,minmax(0,1fr))}.opening-vessel{padding:7px}.opening-vessel button{font-size:13px}}
 </style>
 <h1>Concessions <small>— The Guano Age</small></h1>
-<p><strong>Version 0.4.0 · Build 020</strong> · 1 human vs 2–4 bots · 1–3 concessions and 2 charter pawns each · automatic production · communal ships · no upkeep.</p>
+<p><strong>Version 0.4.1 · Build 021</strong> · 1 human vs 2–4 bots · 1–3 concessions and 2 charter pawns each · automatic production · communal ships · no upkeep.</p>
 <section><label>Players <select id="count"><option>3</option><option>4</option><option>5</option></select></label><button onclick="start()">New game</button><button type="button" id="rulesButton" onclick="document.getElementById('rulesDialog').showModal()" aria-haspopup="dialog" aria-controls="rulesDialog">📜 Rules</button><span id="status"></span></section>
 
 <dialog id="rulesDialog" aria-labelledby="rulesTitle">
@@ -78,7 +78,7 @@ small{color:#685b49}.ship{display:inline-block;padding:5px;background:#e8dcc4;ma
    <ul>
     <li><strong>3–5 players.</strong> Every player starts with <strong>$20</strong> and <strong>two charter pawns</strong>, with no ships permanently owned.</li>
     <li>The concession deck contains 18 cards with printed reserves of <strong>4, 6, 8, 10, or 12 tonnes</strong>. <strong>Three cards are removed unseen</strong> at setup. In First Player order, every merchant looks through the remaining deck and purchases <strong>one concession</strong>.</li>
-    <li>The printed concession fee is <strong>$1 per original tonne</strong>, paid to Peru (the bank). Take the printed number of guano cubes from the supply bag and put them in a separate reserve area behind your screen. Publicly display the card in front of your screen.</li>
+    <li>The printed concession fee is <strong>$2 per original tonne</strong>, paid to Peru (the bank). Take the printed number of guano cubes from the supply bag and put them in a separate reserve area behind your screen. Publicly display the card in front of your screen.</li>
     <li>A player may own <strong>at most three concessions</strong>. Before production in subsequent rounds, the Concession Office reopens in First Player order. A merchant may look through the surviving deck and purchase additional cards, up to the limit, or pass. New acquisitions begin producing in that round.</li>
     <li>Cards show their original reserve publicly, while the actual remaining cubes stay in three separate areas <strong>A, B, and C</strong> behind your screen. The three cards correspond to those three areas.</li>
     <li>The communal fleet has <strong>two ships per player minus one</strong> (5, 7, or 9 ships), with total capacity 24, 32, or 40 tonnes. Each player has one free opening charter. Europe has one port per player. There is <strong>no upkeep</strong>.</li>
@@ -148,6 +148,7 @@ small{color:#685b49}.ship{display:inline-block;padding:5px;background:#e8dcc4;ma
 <script>
 const names=['You (Yellow)','Blue','Green','Red','Purple'],colors=['#e5b83c','#5686ba','#4c956c','#c55b53','#926ca5'];
 const ports=['Liverpool','Le Havre','Hamburg','Antwerp','Rotterdam','Bremen'];
+const CONCESSION_FEE_PER_TONNE=2;
 let S=null,logs=[];
 function note(t){logs.unshift('Round '+S.round+': '+t);document.getElementById('log').textContent=logs.slice(0,70).join('\n')}
 function money(n){return '$'+n}
@@ -169,7 +170,7 @@ function start(){
 }
 function makeConcessionDeck(){
  const quantities=[4,4,4,6,6,6,6,8,8,8,8,10,10,10,10,12,12,12];
- return quantities.map((qty,index)=>({id:index+1,qty,fee:qty}));
+ return quantities.map((qty,index)=>({id:index+1,qty,fee:qty*CONCESSION_FEE_PER_TONNE}));
 }
 function concessionStats(){
  const all=S.players.flatMap(p=>p.concessions);
@@ -202,10 +203,14 @@ function buyConcession(id){
  }else render();
 }
 function botSetupConcession(i){
- const available=S.concessionDeck.filter(c=>c.fee<=S.players[i].cash);
+ const cash=S.players[i].cash;
+ const available=S.concessionDeck.filter(c=>c.fee<=cash);
+ // Preserve some working capital for Peru purchases and ship charters when feasible.
+ const liquid=available.filter(c=>c.fee<=cash-6);
+ const choices=liquid.length?liquid:available;
  const target=[8,10,6,8,10][i];
- available.sort((a,b)=>Math.abs(a.qty-target)-Math.abs(b.qty-target)||a.id-b.id);
- return available[0]?.id;
+ choices.sort((a,b)=>Math.abs(a.qty-target)-Math.abs(b.qty-target)||a.id-b.id);
+ return choices[0]?.id;
 }
 function completeConcessionSetup(){
  if(S.phase!=='setupConcessions')return;
@@ -287,7 +292,7 @@ function concessionDeckHTML(){
  '</div>').join('')+'</div>';
 }
 function concessionSetupHTML(){
- return '<section class="charterbox"><h2>Opening concession · Peru Office</h2><p>Three concession cards were secretly removed. In First Player order, each house looks through the surviving deck and <b>purchases exactly one concession</b>. The fee is $1 per tonne and is paid to Peru (the bank).</p>'+
+ return '<section class="charterbox"><h2>Opening concession · Peru Office</h2><p>Three concession cards were secretly removed. In First Player order, each house looks through the surviving deck and <b>purchases exactly one concession</b>. The fee is $2 per tonne and is paid to Peru (the bank). Buying an 8-tonne concession costs $16, leaving $4 of the starting $20.</p>'+
  '<div class="turnbox">You (Yellow) choose first. Cash $'+S.players[0].cash+'. The printed reserve is placed in one of three separate areas behind your screen.</div>'+
  concessionDeckHTML()+'</section>';
 }
