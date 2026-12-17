@@ -23,8 +23,8 @@ function game(n=3,opening=false){
  return {state:runner.getState(),eval:runner.evalCode,elements,alerts};
 }
 function botBidsZero(g){g.eval('botCharterBid=(i,b)=>freePawns(i)>0?0:-1')}
-function hire(g,bid=0){g.eval('charterBid('+bid+')');g.eval('nextCharter()')}
-function hireAll(g,bid=0){while(g.state.phase==='charter'||g.state.phase==='charterReveal'){if(g.state.phase==='charter')g.eval('charterBid('+bid+')');else g.eval('nextCharter()')}}
+function hire(g,bid=0){g.eval('charterBid('+bid+')');g.eval('nextCharter()');if(g.state.phase==='charterPick')g.eval('chooseCharterShip('+g.state.auction.queue.find(id=>g.state.boats.find(b=>b.id===id).owner===null)+')');g.eval('finishCharterAuction()')}
+function hireAll(g,bid=0){if(g.state.phase==='charter')g.eval('charterBid('+bid+')');if(g.state.phase==='charterReveal')g.eval('nextCharter()');if(g.state.phase==='charterPick')g.eval('chooseCharterShip('+g.state.auction.queue.find(id=>g.state.boats.find(b=>b.id===id).owner===null)+')');if(g.state.phase==='charterResults')g.eval('finishCharterAuction()')}
 function boat(g,cap){return g.state.boats.find(b=>b.cap===cap)}
 function assertFleet(g,n){
  const s=g.state;
@@ -40,7 +40,7 @@ test('3-player fleet has 5 differently sized communal ships carrying 24t',()=>{
  assert.deepEqual(g.state.boats.map(b=>b.cap),[3,4,5,6,6]);
  assert.ok(g.state.boats.every(b=>b.owner===null&&b.zone===2&&b.cargo===0));
  assert.equal(g.state.phase,'charter');
- assert.match(g.elements.app.innerHTML,/Charter Auction/);
+ assert.match(g.elements.app.innerHTML,/Charter auction/i);
 });
 test('4-player fleet has 7 ships carrying 32t',()=>{
  const g=game(4);assertFleet(g,4);
@@ -57,82 +57,103 @@ test('ship sizes and both charter pawns are visible on the shipping board',()=>{
  assert.match(screen,/Pawn 1 free/);
  assert.match(screen,/Pawn 2 free/);
 });
-test('a valid zero-dollar bid beats a pass and hires a ship',()=>{
+test('a zero-dollar bid counts and beats a pass for first ship choice',()=>{
  const g=game(3);botBidsZero(g);
  g.eval('charterBid(0)');
  assert.equal(g.state.phase,'charterReveal');
- const a=g.state.auction;
- assert.equal(a.history[0].price,0);
- assert.equal(a.history[0].winner,0);
+ assert.equal(g.state.auction.ranked[0].i,0);
+ assert.equal(g.state.players[0].cash,20,'bids are not charged until ship selection');
+ g.eval('nextCharter()');
+ assert.equal(g.state.phase,'charterPick');
+ const id=g.state.auction.queue[0];g.eval('chooseCharterShip('+id+')');
+ assert.equal(g.state.boats.find(b=>b.id===id).owner,0);
  assert.equal(g.state.players[0].cash,20);
- assert.equal(g.state.boats.find(b=>b.id===a.queue[0]).owner,0);
 });
-test('charter bids are hidden until the closed-hand reveal',()=>{
- const g=game(3);assert.doesNotMatch(g.elements.app.innerHTML,/bids revealed/i);
- g.eval('charterBid(0)');assert.match(g.elements.app.innerHTML,/bids revealed/i);
- assert.match(g.elements.app.innerHTML,/wins and pays/);
+
+test('a single closed-hand auction reveals all players bids together',()=>{
+ const g=game(3);assert.doesNotMatch(g.elements.app.innerHTML,/All bids revealed/);
+ g.eval('charterBid(0)');
+ assert.equal(g.state.phase,'charterReveal');
+ assert.match(g.elements.app.innerHTML,/All bids revealed/);
+ assert.match(g.elements.app.innerHTML,/Begin ship selection/);
+ assert.equal(g.state.auction.bids.length,3);
 });
-test('ties in charter auction go to earlier player in rotating turn order',()=>{
+
+test('tied sealed bids are ranked by rotating first-player order',()=>{
  const g=game(3);botBidsZero(g);g.state.firstPlayer=1;
  g.eval('charterBid(0)');
- assert.equal(g.state.auction.history[0].winner,1);
+ assert.deepEqual(g.state.auction.ranked.map(x=>x.i),[1,2,0]);
 });
-test('highest bid pays the bank and assigns a particular pawn',()=>{
+
+test('a bidder pays only after picking their chosen ship, not at reveal',()=>{
  const g=game(3);botBidsZero(g);g.eval('charterBid(7)');
- const first=g.state.boats.find(b=>b.id===g.state.auction.queue[0]);
- assert.equal(first.owner,0);assert.equal(first.pawn,0);
+ assert.equal(g.state.players[0].cash,20);
+ g.eval('nextCharter()');
+ assert.equal(g.state.phase,'charterPick');
+ const chosen=g.state.auction.queue[g.state.auction.queue.length-1];
+ g.eval('chooseCharterShip('+chosen+')');
+ const ship=g.state.boats.find(b=>b.id===chosen);
+ assert.equal(ship.owner,0);assert.equal(ship.pawn,0);
  assert.equal(g.state.players[0].cash,13);
- assert.match(g.elements.app.innerHTML,/charter pawn 1/);
+ assert.equal(g.state.auction.picks[0].bid,7);
 });
-test('a passed player never wins even against a zero-dollar bid',()=>{
+
+test('a pass is excluded, while zero-dollar bids remain eligible',()=>{
  const g=game(3);botBidsZero(g);g.eval('charterBid(-1)');
- assert.equal(g.state.auction.history[0].bids.find(x=>x.i===0).bid,-1);
- assert.equal(g.state.auction.history[0].winner,1);
+ assert.equal(g.state.auction.bids.find(x=>x.i===0).bid,-1);
+ assert.equal(g.state.auction.ranked[0].i,1);
+ assert.equal(g.state.auction.ranked.length,2);
 });
+
 test('the interface refuses bids larger than available cash',()=>{
  const g=game(3);g.eval('charterBid(100)');
  assert.equal(g.state.phase,'charter');
  assert.equal(g.state.players[0].cash,20);
  assert.match(g.alerts.join(' '),/cannot bid more/);
 });
-test('the third charter pawn cannot be placed because each house has only two',()=>{
- const g=game(3);botBidsZero(g);hire(g,8);hire(g,8);
- assert.equal(g.state.boats.filter(b=>b.owner===0).length,2);
+test('a player with both shipping pawns committed cannot bid',()=>{
+ const g=game(3);botBidsZero(g);
+ g.state.boats[0].owner=0;g.state.boats[0].pawn=0;
+ g.state.boats[1].owner=0;g.state.boats[1].pawn=1;
  assert.equal(g.eval('freePawns(0)'),0);
- assert.match(g.elements.app.innerHTML,/two pawns are already on ships/);
+ g.eval('beginCharter("produce")');
+ assert.match(g.elements.app.innerHTML,/no free shipping pawns/);
  g.eval('charterBid(50)');
- assert.equal(g.state.auction.history.at(-1).bids.find(x=>x.i===0).bid,-1);
- assert.equal(g.state.players[0].cash,4);
+ assert.equal(g.state.auction.bids.find(x=>x.i===0).bid,-1);
+ assert.equal(g.state.players[0].cash,20);
 });
-test('all opening auctions proceed sequentially before extraction starts',()=>{
- const g=game(3);hireAll(g);
- assert.equal(g.state.phase,'produce');
- assert.equal(g.state.auction,null);
- assert.equal(g.state.lastCharters.length,5);
- assert.ok(g.state.lastCharters.every(x=>x.bids.length===3));
+
+test('one auction assigns at most one ship per bidder and leaves others unclaimed',()=>{
+ const g=game(3);botBidsZero(g);
+ hireAll(g,0);
+ assert.equal(g.state.phase,'produce');assert.equal(g.state.auction,null);
+ assert.equal(g.state.lastCharters.bids.length,3);
+ assert.equal(g.state.lastCharters.picks.length,3);
+ assert.equal(g.state.lastCharters.unclaimed.length,2);
+ assert.equal(g.state.boats.filter(b=>b.owner===0).length,1);
  assertFleet(g,3);
 });
-test('unhired ships stay in Europe and may be auctioned in a later round',()=>{
- const g=game(3);
- g.eval('botCharterBid=()=>-1');
+
+test('when all players pass the ships remain available for the next round',()=>{
+ const g=game(3);g.eval('botCharterBid=()=>-1');
  hireAll(g,-1);
  assert.equal(g.state.phase,'produce');
  assert.ok(g.state.boats.every(b=>b.owner===null));
- g.state.phase='sail';
- g.eval('sail()');
+ assert.equal(g.state.lastCharters.picks.length,0);
+ g.state.phase='sail';g.eval('sail()');
  assert.equal(g.state.phase,'charter');
  assert.equal(g.state.auction.queue.length,5);
 });
-test('chartered ships leave Europe, pass through South Atlantic, then reach Peru',()=>{
- const g=game(3);botBidsZero(g);hireAll(g);
+
+test('a ship chosen in the single auction sails Europe to Peru via South Atlantic',()=>{
+ const g=game(3);botBidsZero(g);hireAll(g,8);
  const hired=g.state.boats.find(b=>b.owner===0);
- assert.ok(hired);
- g.state.phase='sail';g.eval('sail()');
- assert.equal(hired.zone,3);
- g.state.phase='sail';g.eval('sail()');
- assert.equal(hired.zone,0);
+ assert.ok(hired);assert.equal(g.state.phase,'produce');
+ g.state.phase='sail';g.eval('sail()');assert.equal(hired.zone,3);
+ g.state.phase='sail';g.eval('sail()');assert.equal(hired.zone,0);
  assert.equal(hired.owner,0);
 });
+
 test('a small ship cannot load more than its own capacity',()=>{
  const g=game(3),b=boat(g,3),p=g.state.players[0];
  b.owner=0;b.pawn=0;b.zone=0;
@@ -200,16 +221,22 @@ test('a sold ship is reauctioned before turn order and price recovery',()=>{
  assert.ok(g.state.auction.queue.includes(b.id));
  assert.equal(g.state.markets[0].price,11);
 });
-test('after the charter auctions, first player advances and port price recovers',()=>{
- const g=game(3);
- g.state.auction={queue:[1],cursor:0,after:'finishRound',history:[]};
- g.state.phase='charter';botBidsZero(g);
- g.eval('charterBid(0)');g.eval('nextCharter()');
+test('first player advances and port recovers only after all ship choices resolve',()=>{
+ const g=game(3);botBidsZero(g);
+ g.state.auction.after='finishRound';
+ g.eval('charterBid(0)');
+ g.eval('nextCharter()');
+ assert.equal(g.state.firstPlayer,0);
+ const choice=g.state.auction.queue.find(id=>g.state.boats.find(b=>b.id===id).owner===null);
+ g.eval('chooseCharterShip('+choice+')');
+ assert.equal(g.state.phase,'charterResults');assert.equal(g.state.firstPlayer,0);
+ g.eval('finishCharterAuction()');
  assert.equal(g.state.firstPlayer,1);
  assert.equal(g.state.round,2);
  assert.equal(g.state.markets[0].price,10);
  assert.equal(g.state.phase,'produce');
 });
+
 test('two-tonne price levels retain half-filled spaces through recovery',()=>{
  const g=game(3),m=g.state.markets[0];m.price=17;
  assert.equal(g.eval('fillPort(S.markets[0],3)'),16);assert.equal(m.fill,1);
@@ -226,11 +253,11 @@ test('exhaustion closes docks only after a zero-sale Peru market',()=>{
  assert.equal(g.state.phase,'sail');
 });
 test('the rules popup explains the new fleet and closed-hand auction',()=>{
- assert.match(html,/Build 018/);
+ assert.match(html,/Build 019/);
  assert.match(html,/id="rulesButton"/);
  assert.match(html,/Two|two charter pawns/);
  assert.match(html,/Opening ship selection and charter auctions/);
- assert.match(html,/including \$0/);
+ assert.match(html,/\$0 bid is valid/);
  assert.match(html,/two ships per player minus one/);
 });
 test('automated games complete for three, four and five players without breaking the fleet constraints',()=>{
@@ -240,6 +267,8 @@ test('automated games complete for three, four and five players without breaking
    const s=g.state,phase=s.phase;
    if(phase==='charter')g.eval('charterBid(0)');
    else if(phase==='charterReveal')g.eval('nextCharter()');
+   else if(phase==='charterPick')g.eval('chooseCharterShip('+s.auction.queue.find(id=>s.boats.find(b=>b.id===id).owner===null)+')');
+   else if(phase==='charterResults')g.eval('finishCharterAuction()');
    else if(phase==='produce')g.eval('produce()');
    else if(phase==='extractReveal')g.eval('revealExtraction()');
    else if(phase==='peru')g.eval('peru()');
@@ -261,7 +290,7 @@ test('automated games complete for three, four and five players without breaking
 });
 
 
-test('Build 018 starts with one first-pawn selection rather than five auctions',()=>{
+test('Build 019 retains one free first-pawn selection rather than starting auctions',()=>{
  const g=game(3,true);
  assert.equal(g.state.phase,'setupShips');
  assert.equal(g.state.setupCursor,0);
@@ -333,7 +362,7 @@ test('unchartered ships at sea return empty to Europe so no ship is stranded',()
  }
 });
 test('initialization rules explain staggered ships and the free opening charter',()=>{
- assert.match(html,/Build 018/);
+ assert.match(html,/Build 019/);
  assert.match(html,/place your first pawn on any unclaimed ship/);
  assert.match(html,/3t ships in Peru/);
  assert.match(html,/4t ships in the South Atlantic/);
@@ -349,6 +378,8 @@ test('actual staggered-start games complete with every ship size at every player
    const s=g.state,phase=s.phase;
    if(phase==='charter')g.eval('charterBid(0)');
    else if(phase==='charterReveal')g.eval('nextCharter()');
+   else if(phase==='charterPick')g.eval('chooseCharterShip('+s.auction.queue.find(id=>s.boats.find(b=>b.id===id).owner===null)+')');
+   else if(phase==='charterResults')g.eval('finishCharterAuction()');
    else if(phase==='produce')g.eval('produce()');
    else if(phase==='extractReveal')g.eval('revealExtraction()');
    else if(phase==='peru')g.eval('peru()');
@@ -365,4 +396,109 @@ test('actual staggered-start games complete with every ship size at every player
   }
   assert.equal(g.state.phase,'end','game should finish for '+n+'p and '+cap+'t starting ship');
  }
+});
+
+
+
+test('highest bidder chooses first; second and third choose from remaining ships',()=>{
+ const g=game(3);g.eval('botCharterBid=(i)=>i===1?9:4');
+ g.eval('charterBid(7)');
+ assert.deepEqual(g.state.auction.ranked.map(x=>x.i),[1,0,2]);
+ assert.equal(g.state.players[1].cash,20,'all money stays in hand until ships are claimed');
+ g.eval('nextCharter()');
+ assert.equal(g.state.phase,'charterPick');
+ assert.equal(g.state.auction.picks.length,1);
+ assert.equal(g.state.auction.picks[0].i,1);
+ assert.equal(g.state.auction.picks[0].cap,6);
+ assert.equal(g.state.players[1].cash,11);
+ const small=g.state.boats.find(b=>b.cap===3);
+ g.eval('chooseCharterShip('+small.id+')');
+ assert.equal(g.state.phase,'charterResults');
+ assert.deepEqual(g.state.auction.picks.map(x=>x.i),[1,0,2]);
+ assert.deepEqual(g.state.auction.picks.map(x=>x.bid),[9,7,4]);
+ assert.equal(small.owner,0);
+ assert.equal(g.state.players[0].cash,13);
+ assert.equal(g.state.players[2].cash,16);
+});
+test('the second bidder may choose any remaining vessel, not just the next by capacity',()=>{
+ const g=game(3);g.eval('botCharterBid=(i)=>i===1?10:1');
+ g.eval('charterBid(7)');g.eval('nextCharter()');
+ const biggest=g.state.boats.find(b=>b.cap===6&&b.owner===null);
+ assert.ok(biggest);
+ g.eval('chooseCharterShip('+biggest.id+')');
+ assert.equal(biggest.owner,0);
+ assert.equal(g.state.auction.picks[1].id,biggest.id);
+});
+test('bidders ranked below the number of available boats are not charged',()=>{
+ const g=game(3);
+ const owned=g.state.boats.slice(0,3);
+ owned.forEach((b,i)=>{b.owner=i;b.pawn=0});
+ g.eval('botCharterBid=(i)=>i===1?12:8');
+ g.eval('beginCharter("produce")');
+ assert.equal(g.state.auction.queue.length,2);
+ g.eval('charterBid(4)');
+ assert.deepEqual(g.state.auction.ranked.map(x=>x.i),[1,2,0]);
+ g.eval('nextCharter()');
+ assert.equal(g.state.phase,'charterResults');
+ assert.equal(g.state.auction.picks.length,2);
+ assert.equal(g.state.players[0].cash,20);
+ assert.equal(g.state.boats.filter(b=>b.owner===0).length,1);
+ assert.equal(g.state.players[1].cash,8);
+ assert.equal(g.state.players[2].cash,12);
+});
+test('each bidder may win just one boat even with two unused pawns',()=>{
+ const g=game(3);botBidsZero(g);
+ g.eval('charterBid(5)');g.eval('nextCharter()');
+ const choice=g.state.auction.queue.find(id=>g.state.boats.find(b=>b.id===id).owner===null);
+ g.eval('chooseCharterShip('+choice+')');
+ assert.equal(g.state.phase,'charterResults');
+ assert.equal(g.state.boats.filter(b=>b.owner===0).length,1);
+ assert.equal(g.eval('freePawns(0)'),1);
+ assert.equal(g.state.auction.picks.filter(x=>x.i===0).length,1);
+});
+test('the single auction leaves ships in Europe when there are more boats than bidders',()=>{
+ const g=game(5);botBidsZero(g);
+ hireAll(g,0);
+ assert.equal(g.state.phase,'produce');
+ assert.equal(g.state.lastCharters.picks.length,5);
+ assert.equal(g.state.lastCharters.unclaimed.length,4);
+ assert.ok(g.state.lastCharters.unclaimed.every(id=>g.state.boats.find(b=>b.id===id).zone===2));
+});
+test('when all pass, a single auction ends without charges or assignments',()=>{
+ const g=game(3);g.eval('botCharterBid=()=>-1');
+ g.eval('charterBid(-1)');g.eval('nextCharter()');
+ assert.equal(g.state.phase,'charterResults');
+ assert.equal(g.state.auction.picks.length,0);
+ assert.match(g.elements.app.innerHTML,/No one bid/);
+ g.eval('finishCharterAuction()');
+ assert.equal(g.state.phase,'produce');
+ assert.ok(g.state.boats.every(b=>b.owner===null));
+ assert.ok(g.state.players.every(p=>p.cash===20));
+});
+test('a zero-dollar bid is allowed and still gets a ship, with ties in turn order',()=>{
+ const g=game(3);botBidsZero(g);g.state.firstPlayer=2;
+ g.eval('charterBid(0)');
+ assert.deepEqual(g.state.auction.ranked.map(x=>x.i),[2,0,1]);
+ g.eval('nextCharter()');
+ assert.equal(g.state.auction.picks[0].i,2);
+ const available=g.state.auction.queue.find(id=>g.state.boats.find(b=>b.id===id).owner===null);
+ g.eval('chooseCharterShip('+available+')');
+ assert.equal(g.state.players[0].cash,20);
+});
+test('ship selection rejects attempting to take a vessel already chosen by an earlier bidder',()=>{
+ const g=game(3);g.eval('botCharterBid=(i)=>i===1?12:1');
+ g.eval('charterBid(8)');g.eval('nextCharter()');
+ const taken=g.state.auction.picks[0].id;
+ g.eval('chooseCharterShip('+taken+')');
+ assert.equal(g.state.phase,'charterPick');
+ assert.match(g.alerts.join(' '),/no longer available/);
+ assert.equal(g.state.players[0].cash,20);
+});
+test('rules describe the single revealed ranking and payment only by successful charterers',()=>{
+ assert.match(html,/Build 019/);
+ assert.match(html,/one simultaneous closed-hand auction/);
+ assert.match(html,/highest bidder chooses a ship first/);
+ assert.match(html,/second-highest chooses next/);
+ assert.match(html,/Players who do not receive a ship pay nothing/);
+ assert.match(html,/at most one ship per auction/);
 });
