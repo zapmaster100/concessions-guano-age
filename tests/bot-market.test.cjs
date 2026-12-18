@@ -84,8 +84,8 @@ function advanceUntil(g,phase,max=150){
 }
 function ship(g,cap){return g.state.boats.find(b=>b.cap===cap);}
 
-test('Build 025 maintains automatic concession production',()=>{
- assert.match(html,/Build 025/);
+test('Build 026 maintains automatic concession production',()=>{
+ assert.match(html,/Build 026/);
  assert.match(html,/Automatic production/);
  assert.match(html,/no closed-fist extraction/);
  assert.doesNotMatch(html,/Commit Extraction/);
@@ -113,7 +113,7 @@ test('opening concession costs its owner cash and adds its printed cubes',()=>{
  assert.ok(chosen);
  g.eval('buyConcession('+chosen.id+')');
  const p=g.state.players[0],c=p.concessions[0];
- assert.equal(p.cash,14);assert.equal(c.remaining,11);assert.equal(c.qty,6);
+ assert.equal(p.cash,29);assert.equal(c.remaining,11);assert.equal(c.qty,6);
  assert.equal(g.state.concessionDeck.some(x=>x.id===chosen.id),false);
 });
 
@@ -122,7 +122,7 @@ test('every merchant receives one different concession in setup turn order',()=>
   const g=game(n,{setup:false}),id=g.state.concessionDeck[0].id;
   g.eval('buyConcession('+id+')');
   assert.equal(g.state.phase,'setupShips');
-  g.state.players.forEach((p,i)=>{assert.equal(p.concessions.length,1);assert.equal(p.cash,25-p.concessions[0].fee)});
+  g.state.players.forEach((p,i)=>{assert.equal(p.concessions.length,1);assert.equal(p.cash,40-p.concessions[0].fee)});
   assertConcessions(g);
  }
 });
@@ -425,7 +425,7 @@ test('fifth player still has 4 options before fifteenth acquisition',()=>{
 test('opening purchase of six producing rounds yields 11 tonnes at 11 dollars',()=>{
  const g=game(3,{setup:false}),c=g.state.concessionDeck.find(x=>x.qty===6);
  g.eval('buyConcession('+c.id+')');
- assert.equal(g.state.players[0].cash,14);assert.equal(g.state.players[0].concessions[0].qty,6);
+ assert.equal(g.state.players[0].cash,29);assert.equal(g.state.players[0].concessions[0].qty,6);
 });
 test('compulsory replacement is enforced after Peru trade for exhausted owner',()=>{
  const g=game(3),s=g.state,p=s.players[0];
@@ -616,9 +616,9 @@ test('a concession costing one dollar per total reserve tonne is still an upfron
  const g=game(5,{setup:false});
  const card=g.state.concessionDeck.find(x=>x.qty===3);
  g.eval('buyConcession('+card.id+')');
- assert.equal(g.state.players[0].cash,20);
+ assert.equal(g.state.players[0].cash,35);
  g.eval('automaticProduction()');
- assert.equal(g.state.players[0].cash,20);
+ assert.equal(g.state.players[0].cash,35);
 });
 
 test('rules require two reserve cubes except one in the final round',()=>{
@@ -627,8 +627,8 @@ test('rules require two reserve cubes except one in the final round',()=>{
  assert.doesNotMatch(html,/Transfer one reserve cube/);
 });
 
-test('Build 025 displays the new progressive loan interface and rules',()=>{
- assert.match(html,/Build 025/);
+test('Build 026 displays the new progressive loan interface and rules',()=>{
+ assert.match(html,/Build 026/);
  assert.match(html,/Bank of Peru · Promissory loans/);
  assert.match(html,/first \$9, second \$8, third \$7/);
  const g=game(5);
@@ -717,16 +717,16 @@ test('cash-poor bots may take loans when purchasing guano with a ship',()=>{
 });
 test('bank loan cash can fund a charter bid by bots that have no cash',()=>{
  const g=game(5),s=g.state,p=s.players[1];
- p.cash=0;const ships=s.boats.filter(x=>x.owner===null&&x.zone===2);
+ p.cash=0;p.hasEuropeanSale=true;const ships=s.boats.filter(x=>x.owner===null&&x.zone===2);
  assert.ok(ships.length);
  g.eval('botCharterBid(1,S.boats.filter(b=>b.owner===null&&b.zone===2))');
  assert.ok(p.loans>=1);assert.ok(p.cash>=9);
 });
 
-test('new game starts each of five merchants with 25 dollars',()=>{
+test('new game starts each of five merchants with 40 dollars',()=>{
  const g=game(5,{setup:false});
  assert.equal(g.state.players.length,5);
- for(const p of g.state.players)assert.equal(p.cash,25);
+ for(const p of g.state.players)assert.equal(p.cash,40);
 });
 test('printed concession durations have fixed supplies 5,7,9,11 tonnes',()=>{
  const g=game(5,{setup:false});
@@ -741,7 +741,7 @@ test('printed concession durations have fixed supplies 5,7,9,11 tonnes',()=>{
 });
 test('bot can finance an optional concession rather than sit with zero cash',()=>{
  const g=game(5),s=g.state,p=s.players[1];
- p.cash=0;p.loans=0;p.debt=0;
+ p.cash=0;p.loans=0;p.debt=0;p.hasEuropeanSale=true;
  s.round=3;s.phase='concessionMarket';s.firstPlayer=1;s.purchaseCursor=0;
  const chosen=g.eval('botAdditionalConcession(1)');
  // RNG may pass on a purchase; force it to take its decision by overriding random.
@@ -798,4 +798,42 @@ test('bots do not take cargo loans when Peru has no stock to sell',()=>{
  const b=s.boats.find(b=>b.owner===1);b.zone=0;
  g.eval('peru()');
  assert.equal(s.players[1].loans,0);
+});
+
+test('bots do not finance speculative ship charters before earning revenue in Europe',()=>{
+ const g=game(5),s=g.state,p=s.players[1];p.cash=0;p.loans=0;p.debt=0;p.hasEuropeanSale=false;
+ const ships=s.boats.filter(b=>b.owner===null&&b.zone===2);
+ assert.ok(ships.length);
+ g.eval('botCharterBid(1,S.boats.filter(b=>b.owner===null&&b.zone===2))');
+ assert.equal(p.loans,0);assert.equal(p.cash,0);
+});
+test('pre-Europe loan risk is capped at two outstanding notes, not four or five',()=>{
+ const g=game(5),p=g.state.players[1];
+ p.cash=0;p.loans=0;p.debt=0;p.hasEuropeanSale=false;
+ g.eval('botFinance(1,40,5,5)');
+ assert.equal(p.loans,2);assert.equal(p.debt,20);
+ assert.equal(p.cash,17);
+ g.eval('botFinance(1,40,5,5)');
+ assert.equal(p.loans,2);
+});
+test('after a real European sale, bots can finance larger cargo opportunities',()=>{
+ const g=game(5),s=g.state,p=s.players[1];
+ p.cash=0;p.loans=0;p.debt=0;p.hasEuropeanSale=true;
+ g.eval('botFinance(1,40,5,5)');
+ assert.ok(p.loans>=4);assert.ok(p.cash>=30);
+});
+test('bot will not borrow for optional concessions before European revenue',()=>{
+ const g=game(5),s=g.state,p=s.players[1];
+ p.cash=0;p.loans=0;p.debt=0;p.hasEuropeanSale=false;
+ s.round=3;s.phase='concessionMarket';s.firstPlayer=1;s.purchaseCursor=0;
+ g.eval('Math.random=()=>0');
+ assert.equal(g.eval('botAdditionalConcession(1)'),null);
+ assert.equal(p.loans,0);
+});
+test('a European sale marks the owning merchant as having revenue',()=>{
+ const g=game(5),s=g.state,p=s.players[1],boat=s.boats.find(b=>b.owner===1);
+ boat.zone=2;boat.cargo=3;p.hasEuropeanSale=false;
+ s.euro={turns:[{i:1,k:0,id:boat.id}],tokens:[{i:1,k:0,id:boat.id,dest:0,type:'real'}]};
+ g.eval('resolveEurope()');
+ assert.equal(p.hasEuropeanSale,true);
 });
