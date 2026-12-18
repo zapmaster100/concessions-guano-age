@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Concessions: The Guano Age — v0.5.1</title>
+<title>Concessions: The Guano Age — v0.5.2</title>
 <style>
 body{font:15px Georgia,serif;background:#eee4ce;color:#32291e;max-width:1150px;margin:auto;padding:22px}
 h1,h2{color:#583b22}button,select,input{font:inherit;padding:7px;margin:3px;border:1px solid #947b58;border-radius:4px;background:#fffaf0}
@@ -62,7 +62,7 @@ small{color:#685b49}.ship{display:inline-block;padding:5px;background:#e8dcc4;ma
 @media(max-width:600px){.opening-fleet{grid-template-columns:repeat(2,minmax(0,1fr))}.opening-vessel{padding:7px}.opening-vessel button{font-size:13px}}
 </style>
 <h1>Concessions <small>— The Guano Age</small></h1>
-<p><strong>Version 0.5.1 · Build 023</strong> · 1 human vs 2–4 bots · five-player playtest default · 1–3 concessions and 2 charter pawns each · 2t per active concession · communal ships · no upkeep.</p>
+<p><strong>Version 0.5.2 · Build 024</strong> · 1 human vs 2–4 bots · five-player playtest default · 1–3 concessions and 2 charter pawns each · 2t per active concession · communal ships · no upkeep.</p>
 <section><label>Players <select id="count"><option>3</option><option>4</option><option selected>5</option></select></label><button onclick="start()">New game</button><button type="button" id="rulesButton" onclick="document.getElementById('rulesDialog').showModal()" aria-haspopup="dialog" aria-controls="rulesDialog">📜 Rules</button><span id="status"></span></section>
 
 <dialog id="rulesDialog" aria-labelledby="rulesTitle">
@@ -71,7 +71,7 @@ small{color:#685b49}.ship{display:inline-block;padding:5px;background:#e8dcc4;ma
   <button type="button" class="rules-close" onclick="document.getElementById('rulesDialog').close()" aria-label="Close game rules">Close ×</button>
  </div>
  <div class="rules-body">
-  <p class="rules-lead">Acquire concessions in Peru, charter Atlantic ships, and sell into changing European markets. The house with the <strong>most cash after debt</strong> when the game ends wins.</p>
+  <p class="rules-lead">Acquire concessions in Peru, charter Atlantic ships, and sell into changing European markets. The house with the <strong>most cash after outstanding $10 loan debt</strong> when the game ends wins.</p>
   <div class="rules-steps"><span>Setup · Concession &amp; ship</span><span>1 · Produce</span><span>2 · Trade Peru</span><span>3 · Buy concessions</span><span>4 · Sell Europe</span><span>5 · Charter</span><span>6 · Move ships</span></div>
   <div class="rules-section">
    <h3>Setup · Concessions and ships</h3>
@@ -100,7 +100,12 @@ small{color:#685b49}.ship{display:inline-block;padding:5px;background:#e8dcc4;ma
   <div class="rules-section">
    <h3>3. Concession Office · after Peru trading</h3>
    <p>Immediately after the Peru market, players take turns looking through the surviving concession deck. They may purchase additional concessions for <strong>$1 per tonne of original reserves</strong>, up to <strong>three total per player</strong>, or pass. <strong>New acquisitions begin producing next round.</strong></p>
-   <p><strong>Mandatory replacement:</strong> If every concession you have is exhausted and you have bought fewer than three, you must purchase an available concession. If you lack enough cash, Peru advances the difference automatically, recorded as debt and deducted from your final wealth. No ongoing interest or upkeep. After purchasing your third concession, you cannot purchase again.</p>
+   <p><strong>Mandatory replacement:</strong> If every concession you have is exhausted and you have bought fewer than three, you must purchase an available concession. If you lack cash, Peru automatically issues declining-payout $10 loans until the purchase can be afforded. The full $10 face value of each loan counts toward final debt; no separate special advances are used. After purchasing your third concession, you cannot purchase again.</p>
+  </div>
+  <div class="rules-section">
+   <h3>Bank of Peru · Promissory loans</h3>
+   <p>You may borrow from Peru when you need capital. Every loan creates exactly <strong>$10 in debt</strong>, but its cash payout diminishes with outstanding loans: <strong>first $9, second $8, third $7</strong>, then $6, $5, $4, $3, $2 and a minimum of $1 for subsequent notes. The penalty is paid immediately through reduced proceeds, not as interest each round.</p>
+   <p>You may repay any $10 promissory note by paying <strong>$10 cash</strong>. Repayment reduces outstanding debt and improves the next loan's payout. You may borrow or repay multiple notes if you have the cash to do so. If a compulsory concession purchase cannot be funded, Peru issues the same declining-payout notes automatically until its fee can be paid. At the game's end, subtract all unpaid face-value debt from cash.</p>
   </div>
   <div class="rules-section">
    <h3>4. Europe · manifests and prices</h3>
@@ -124,7 +129,7 @@ small{color:#685b49}.ship{display:inline-block;padding:5px;background:#e8dcc4;ma
     <li>Production ends after the round's automatic production if <strong>all players have purchased three concessions</strong> and <strong>one or fewer concessions remain active</strong> across the table (zero counts too, if two exhaust simultaneously).</li>
     <li>No more extraction or concession purchases. Guano on the Peru docks can still be sold as long as at least one Peru market transaction occurs per round.</li>
     <li>The first zero-sale Peru market after production ends closes the docks. Finish the current European market, then allow <strong>two final sea movements</strong>, with European markets between them and <strong>one last European sale after the second movement</strong>.</li>
-    <li>After that final sale window, the house with the most <strong>cash minus its mandatory Peru advances</strong> wins. Stranded dock guano and unused concession reserves do not count as cash.</li>
+    <li>After that final sale window, the house with the most <strong>cash minus all outstanding $10 bank loans</strong> wins. Stranded dock guano and unused concession reserves do not count as cash.</li>
    </ol>
   </div>
  </div>
@@ -144,7 +149,7 @@ function start(){
  for(let k=0;k<3;k++){const j=Math.floor(Math.random()*deck.length);removed.push(deck.splice(j,1)[0]);}
  S={round:1,firstPlayer:0,finalMoves:0,finalSalePending:false,exhausted:false,docksClosed:false,
   phase:'setupConcessions',setupConcessionCursor:0,setupCursor:0,purchaseCursor:0,auction:null,auctionReady:false,euro:null,euroReport:null,
-  players:Array.from({length:n},(_,i)=>({name:names[i],cash:20,debt:0,stock:0,concessions:[]})),
+  players:Array.from({length:n},(_,i)=>({name:names[i],cash:20,debt:0,loans:0,stock:0,concessions:[]})),
   concessionDeck:deck,removedConcessions:removed,lastProduction:null,
   boats:fleet(n),markets:ports.slice(0,n).map((name,i)=>({name,price:9+i*2,fill:0})),offers:[],asks:[]};
  note('Three concession cards secretly removed. Buy a concession in turn order, then select your opening ship.');render();
@@ -166,6 +171,38 @@ function mustReplaceConcession(i){
  return !S.exhausted&&p.concessions.length<3&&p.concessions.every(c=>c.remaining===0)&&S.concessionDeck.length>0;
 }
 function playerWealth(p){return p.cash-(p.debt||0)}
+// Each promissory note has $10 face value. Proceeds decrease with outstanding notes.
+// After nine outstanding notes, the $1 minimum prevents mandatory concessions from
+// becoming impossible to finance. There is no interest or compounding over time.
+function loanProceeds(p){return Math.max(1,9-(p.loans||0))}
+function issueLoan(i){
+ if(!S||S.phase==='end')return false;
+ const p=S.players[i],cash=loanProceeds(p);
+ p.cash+=cash;p.loans=(p.loans||0)+1;p.debt=p.loans*10;
+ note(p.name+' takes loan #'+p.loans+': receives $'+cash+' cash, owes $10 more (total debt $'+p.debt+').');
+ return true;
+}
+function takeLoan(i=0){
+ if(i!==0||!issueLoan(i))return;
+ render();
+}
+function repayLoan(i=0){
+ if(!S||i!==0||S.phase==='end')return;
+ const p=S.players[i];
+ if(!(p.loans>0&&p.cash>=10)){alert('You need $10 cash and an outstanding loan to repay one note.');return}
+ p.cash-=10;p.loans--;p.debt=p.loans*10;
+ note(p.name+' repays a $10 loan. '+p.loans+' note(s) remain, debt $'+p.debt+'. The next loan yields $'+loanProceeds(p)+'.');
+ render();
+}
+function financeHTML(){
+ const p=S.players[0],payment=loanProceeds(p),count=p.loans||0;
+ return '<section class="charterbox"><h2>Bank of Peru · Loans</h2>'+
+  '<p>Each loan adds <b>$10 debt</b>, but pays less cash as debt accumulates: first $9, second $8, third $7, and so on. Outstanding loans determine your next payout. Repay any note for its $10 face value to improve future borrowing terms.</p>'+
+  '<p><b>Outstanding loans:</b> '+count+' · <b>Total debt:</b> $'+p.debt+' · <b>Next loan pays:</b> $'+payment+' · <b>Net wealth:</b> '+money(playerWealth(p))+'.</p>'+
+  (S.phase==='end'?'':('<button onclick="takeLoan(0)">Borrow $10 · receive $'+payment+'</button>'+
+   '<button onclick="repayLoan(0)" '+(count===0||p.cash<10?'disabled':'')+'>Repay $10</button>'))+
+  '<small> The payout decreases by $1 for each outstanding note (minimum $1), and debt is subtracted from final cash.</small></section>';
+}
 
 function canBuyConcession(i){
  const p=S.players[i];
@@ -180,8 +217,11 @@ function purchaseConcession(i,id){
  const card=S.concessionDeck[k],forced=S.phase==='concessionMarket'&&mustReplaceConcession(i);
  if(p.cash<card.fee&&!forced)return false;
  if(p.cash<card.fee){
-  const shortfall=card.fee-p.cash;p.cash+=shortfall;p.debt+=shortfall;
-  note(p.name+' receives a $'+shortfall+' mandatory concession advance from Peru; deducted from final wealth.');
+  // Mandatory replacements use the same $10 declining-payout loans as voluntary borrowing.
+  while(p.cash<card.fee){
+   if(!issueLoan(i))return false;
+  }
+  note(p.name+' finances the compulsory concession with $10 promissory notes.');
  }
  S.concessionDeck.splice(k,1);p.cash-=card.fee;
  p.concessions.push({id:card.id,qty:card.qty,remaining:card.qty*CONCESSION_PRODUCTION,fee:card.fee});
@@ -286,9 +326,10 @@ function concessionDeckHTML(){
  const p=S.players[0],forced=S.phase==='concessionMarket'&&mustReplaceConcession(0);
  return '<div class="concession-deck">'+available.map(c=>
  '<div class="concession-choice"><div class="concession-card"><small>PERUVIAN CONCESSION #'+c.id+'</small><b>'+c.qty+' rounds</b><span>'+c.qty*CONCESSION_PRODUCTION+'t total</span><span>Fee $'+c.fee+'</span></div>'+
- ((p.cash>=c.fee||forced)&&p.concessions.length<3?'<button onclick="buyConcession('+c.id+')">Purchase for $'+c.fee+(forced&&p.cash<c.fee?' (Peru advances $'+(c.fee-p.cash)+')':'')+'</button>':'<small>Unavailable — '+(p.concessions.length>=3?'3-card limit':'insufficient cash')+'</small>')+
+ ((p.cash>=c.fee||forced)&&p.concessions.length<3?'<button onclick="buyConcession('+c.id+')">Purchase for $'+c.fee+(forced&&p.cash<c.fee?' (loan financing available)':'')+'</button>':'<small>Unavailable — '+(p.concessions.length>=3?'3-card limit':'insufficient cash; take a loan')+'</small>')+
  '</div>').join('')+'</div>';
 }
+
 function concessionSetupHTML(){
  return '<section class="charterbox"><h2>Opening concession · Peru Office</h2><p>Three cards were secretly removed from the <b>21-card deck</b>. Each merchant chooses one concession in First Player order. Cards produce for <b>3–6 rounds</b>, extract <b>2 tonnes per round</b>, and cost <b>$1 for each tonne of initial reserves</b> (a 3-round concession produces 6t and costs $6).</p>'+
  '<div class="turnbox"><b>You (Yellow) choose.</b> Cash $'+S.players[0].cash+'. Place twice the printed rounds in reserve cubes behind your screen.</div>'+concessionDeckHTML()+'</section>';
@@ -296,7 +337,7 @@ function concessionSetupHTML(){
 function concessionMarketHTML(){
  const stats=concessionStats(),p=S.players[0],forced=mustReplaceConcession(0);
  return '<section class="charterbox"><h2>Concession Office · Round '+S.round+'</h2><p>The Peru market is complete. Buy another concession or pass. You may purchase <b>at most three concessions in the entire game</b>; exhausted cards stay on the table. New concessions start producing next round.</p>'+
- (forced?'<div class="turnbox"><b>Replacement required:</b> All your concessions are exhausted. Buy one before continuing. Peru automatically advances any shortfall as debt deducted from your final wealth.</div>':'')+
+ (forced?'<div class="turnbox"><b>Replacement required:</b> All your concessions are exhausted. Buy one before continuing. Peru automatically issues $10 loans with declining payouts until you can pay the purchase price. The full face value of each loan is deducted from final wealth.</div>':'')+
  '<p><b>Cash:</b> $'+p.cash+' · <b>Debt:</b> $'+(p.debt||0)+' · <b>Your cards:</b> '+p.concessions.length+'/3 · <b>Active table-wide:</b> '+stats.active+' · <b>Cards available:</b> '+stats.remainingCards+'</p>'+
  concessionDeckHTML()+(forced?'<p>Choose a concession to fulfil your required purchase.</p>':'<button onclick="finishConcessionPurchases()">Done purchasing — continue to Europe</button>')+'</section>';
 }
@@ -399,7 +440,9 @@ function beginCharter(after){
 function botCharterBid(i,ships){
  if(freePawns(i)<=0)return -1;
  const b=ships.reduce((best,ship)=>ship.cap>best.cap?ship:best);
- const p=S.players[i],best=Math.max(...S.markets.map(m=>Math.max(1,m.price-Math.floor((m.fill+b.cap)/2))));
+ const p=S.players[i];
+ if(p.cash<5&&(p.loans||0)<3)issueLoan(i);
+ const best=Math.max(...S.markets.map(m=>Math.max(1,m.price-Math.floor((m.fill+b.cap)/2))));
  const possibleProfit=Math.max(0,(best-5)*b.cap),available=Math.max(0,p.cash-7);
  let bid=Math.min(available,Math.floor(possibleProfit*.26)+Math.floor(Math.random()*4));
  if(p.cash<8)bid=0;
@@ -550,6 +593,7 @@ function render(){
  document.getElementById('status').textContent=' Round '+S.round+' · '+S.phase;
  let out='<section><h2>Turn Order</h2><p><b>First Player marker:</b> <span style="color:'+colors[S.firstPlayer]+';font-weight:bold">◆ '+S.players[S.firstPlayer].name+'</span> · Clockwise: '+clockwise().map(i=>(i===S.firstPlayer?'◆ ':'')+S.players[i].name).join(' → ')+'</p><small>Peru seller ties: earlier in turn order first. Buyer ties: later in turn order first. Charter ties: earlier in turn order first.</small></section>'+
  '<section><h2>Merchant Houses</h2><p>Concessions exhausted: <b>'+stats.exhausted+'/'+stats.total+'</b> · '+stats.active+' active. Production stops when all houses own 3 cards and at most 1 remains active.</p><div class="grid">'+S.players.map((x,i)=>'<div class="player" style="border-top:5px solid '+colors[i]+'"><b>'+x.name+'</b><p>Cash '+money(x.cash)+' · Debt '+money(x.debt||0)+' · Peru dock stock '+x.stock+'t · Concessions '+x.concessions.length+'/3</p>'+concessionHoldings(x,i)+ships(x,i)+'</div>').join('')+'</div></section>';
+ out+=financeHTML();
  if(S.players[0].concessions.length)out+=reserveScreenHTML();
  if(S.phase==='setupConcessions')out+=concessionSetupHTML();
  else if(S.phase==='setupShips')out+=openingSetupHTML();
@@ -568,7 +612,7 @@ function render(){
  if(S.phase==='europe')out+=euroUI();
  if(S.phase==='euroResults'||S.phase==='end'&&S.euroReport)out+=europeResultsHTML();
  if(S.exhausted)out+='<section><b>Concession endgame: '+stats.exhausted+'/'+stats.total+' exhausted.</b> '+(S.docksClosed?(S.finalSalePending?'Final European selling window.':'Island docks closed. '+S.finalMoves+' final sea movements remaining.'):'No more extraction or concession purchases. Existing dock stock remains tradable until a Peru round without sales.')+'</section>';
- if(S.phase==='end')out+='<section><h2>Game over</h2><p>The final European sales have resolved. Highest cash minus mandatory concession debt wins.</p><h3>'+[...S.players].sort((a,b)=>playerWealth(b)-playerWealth(a)).map(x=>x.name+': '+money(playerWealth(x))+' net').join(' · ')+'</h3><button onclick="start()">Play again</button></section>';
+ if(S.phase==='end')out+='<section><h2>Game over</h2><p>The final European sales have resolved. Highest cash minus all outstanding loan debt wins.</p><h3>'+[...S.players].sort((a,b)=>playerWealth(b)-playerWealth(a)).map(x=>x.name+': '+money(playerWealth(x))+' net').join(' · ')+'</h3><button onclick="start()">Play again</button></section>';
  a.innerHTML=out;
 }
 
@@ -610,6 +654,12 @@ return Math.max(1,Math.min(25,c.maxPurchasePrice,affordable,target));
 }
 
 function peru(){
+ // Finance cash-starved chartered buyers before the simultaneous Peru offers.
+ for(let i=1;i<S.players.length;i++){
+  const p=S.players[i];
+  const needs=S.boats.some(b=>b.owner===i&&b.zone===0&&b.cargo<b.cap);
+  if(needs&&p.cash<6&&(p.loans||0)<3)issueLoan(i);
+ }
 const ask=Math.max(1,+document.getElementById('ask').value||1),bid=Math.max(1,+document.getElementById('bid').value||1);
 const conditions=marketConditions();
 const asks=S.players.map((q,i)=>({i,price:i?botAsk(q,conditions):ask,left:q.stock})).filter(x=>x.left>0).sort((a,b)=>a.price-b.price||priority(a.i)-priority(b.i));
