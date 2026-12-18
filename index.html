@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Concessions: The Guano Age — v0.5.0</title>
+<title>Concessions: The Guano Age — v0.5.1</title>
 <style>
 body{font:15px Georgia,serif;background:#eee4ce;color:#32291e;max-width:1150px;margin:auto;padding:22px}
 h1,h2{color:#583b22}button,select,input{font:inherit;padding:7px;margin:3px;border:1px solid #947b58;border-radius:4px;background:#fffaf0}
@@ -62,8 +62,8 @@ small{color:#685b49}.ship{display:inline-block;padding:5px;background:#e8dcc4;ma
 @media(max-width:600px){.opening-fleet{grid-template-columns:repeat(2,minmax(0,1fr))}.opening-vessel{padding:7px}.opening-vessel button{font-size:13px}}
 </style>
 <h1>Concessions <small>— The Guano Age</small></h1>
-<p><strong>Version 0.5.0 · Build 022</strong> · 1 human vs 2–4 bots · 1–3 concessions and 2 charter pawns each · automatic production · communal ships · no upkeep.</p>
-<section><label>Players <select id="count"><option>3</option><option>4</option><option>5</option></select></label><button onclick="start()">New game</button><button type="button" id="rulesButton" onclick="document.getElementById('rulesDialog').showModal()" aria-haspopup="dialog" aria-controls="rulesDialog">📜 Rules</button><span id="status"></span></section>
+<p><strong>Version 0.5.1 · Build 023</strong> · 1 human vs 2–4 bots · five-player playtest default · 1–3 concessions and 2 charter pawns each · 2t per active concession · communal ships · no upkeep.</p>
+<section><label>Players <select id="count"><option>3</option><option>4</option><option selected>5</option></select></label><button onclick="start()">New game</button><button type="button" id="rulesButton" onclick="document.getElementById('rulesDialog').showModal()" aria-haspopup="dialog" aria-controls="rulesDialog">📜 Rules</button><span id="status"></span></section>
 
 <dialog id="rulesDialog" aria-labelledby="rulesTitle">
  <div class="rules-head">
@@ -77,15 +77,15 @@ small{color:#685b49}.ship{display:inline-block;padding:5px;background:#e8dcc4;ma
    <h3>Setup · Concessions and ships</h3>
    <ul>
     <li>Each of <strong>3–5 players</strong> starts with <strong>$20</strong> and two charter pawns. The ships are communal.</li>
-    <li>The concession deck has <strong>21 cards</strong>: five 3t, six 4t, six 5t and four 6t concessions. Secretly remove <strong>three cards</strong> at setup, leaving 18 available. In First Player order, each merchant looks through the remaining deck and buys one concession.</li>
-    <li>A concession costs <strong>$2 per original tonne</strong>: 3t/$6, 4t/$8, 5t/$10 or 6t/$12, paid to Peru (the bank). Place that many guano cubes in its separate compartment behind your screen. The concession card is public, but its remaining reserve is private.</li>
+    <li>The concession deck has <strong>21 cards</strong>: five 3-round, six 4-round, six 5-round and four 6-round concessions. Secretly remove <strong>three cards</strong> at setup, leaving 18 available. In First Player order, each merchant looks through the remaining deck and buys one concession.</li>
+    <li>The printed value is the number of <strong>rounds the concession produces</strong>, not its tonnage. Each active card yields <strong>2 tonnes every round</strong>. Thus, 3 rounds = 6t total, 4 = 8t, 5 = 10t and 6 = 12t. Purchase price is <strong>$1 per tonne of original guano</strong>: respectively $6, $8, $10 or $12, paid to Peru (the bank). Place the total reserve cubes behind your screen. Original rounds and reserves are public; remaining cubes are private.</li>
     <li>Every player has <strong>three hidden reserve areas</strong> (A, B, C), each paired to a public concession card. A player can buy at most <strong>three concessions over the entire game</strong>, including exhausted cards.</li>
-    <li>In First Player order, each merchant selects <strong>one free opening ship charter</strong>. There are two ships per player minus one. A 3t ship starts in Peru, 4t ships in the South Atlantic, 5t and 6t ships in Europe. Unchartered ships return empty towards Europe.</li>
+    <li>In First Player order, each merchant selects <strong>one free opening ship charter</strong>. There are two ships per player minus one. 3t ships start in Peru, 4t ships in the South Atlantic, 5t ships in Europe and 6t ships in the North Atlantic. At five players, the nine hulls are 3t×2, 4t×3, 5t×2 and 6t×2 (40t total). Unchartered ships return empty towards Europe.</li>
    </ul>
   </div>
   <div class="rules-section">
    <h3>1. Automatic production</h3>
-   <p>At the <strong>beginning of each round</strong>, every active concession produces <strong>one tonne</strong> automatically. Transfer one reserve cube from its hidden area to its owner's Peru dock. There is no closed-fist extraction and no choice to withhold.</p>
+   <p>At the <strong>beginning of each round</strong>, every active concession produces <strong>two tonnes</strong> automatically. Transfer two reserve cubes from each active concession's hidden area to its owner's Peru dock. There is no closed-fist extraction and no choice to withhold.</p>
    <p>When its final cube is produced, <strong>turn the concession sideways</strong>. It is exhausted, but still occupies one of its owner's three lifetime concession slots.</p>
   </div>
   <div class="rules-section">
@@ -99,7 +99,7 @@ small{color:#685b49}.ship{display:inline-block;padding:5px;background:#e8dcc4;ma
   </div>
   <div class="rules-section">
    <h3>3. Concession Office · after Peru trading</h3>
-   <p>Immediately after the Peru market, players take turns looking through the surviving concession deck. They may purchase additional concessions for <strong>$2 per tonne</strong>, up to <strong>three total per player</strong>, or pass. <strong>New acquisitions begin producing next round.</strong></p>
+   <p>Immediately after the Peru market, players take turns looking through the surviving concession deck. They may purchase additional concessions for <strong>$1 per tonne of original reserves</strong>, up to <strong>three total per player</strong>, or pass. <strong>New acquisitions begin producing next round.</strong></p>
    <p><strong>Mandatory replacement:</strong> If every concession you have is exhausted and you have bought fewer than three, you must purchase an available concession. If you lack enough cash, Peru advances the difference automatically, recorded as debt and deducted from your final wealth. No ongoing interest or upkeep. After purchasing your third concession, you cannot purchase again.</p>
   </div>
   <div class="rules-section">
@@ -133,7 +133,8 @@ small{color:#685b49}.ship{display:inline-block;padding:5px;background:#e8dcc4;ma
 <script>
 const names=['You (Yellow)','Blue','Green','Red','Purple'],colors=['#e5b83c','#5686ba','#4c956c','#c55b53','#926ca5'];
 const ports=['Liverpool','Le Havre','Hamburg','Antwerp','Rotterdam','Bremen'];
-const CONCESSION_FEE_PER_TONNE=2;
+const CONCESSION_FEE_PER_TONNE=1;
+const CONCESSION_PRODUCTION=2;
 let S=null,logs=[];
 function note(t){logs.unshift('Round '+S.round+': '+t);document.getElementById('log').textContent=logs.slice(0,70).join('\n')}
 function money(n){return '$'+n}
@@ -151,7 +152,7 @@ function start(){
 
 function makeConcessionDeck(){
  const quantities=[3,3,3,3,3,4,4,4,4,4,4,5,5,5,5,5,5,6,6,6,6];
- return quantities.map((qty,index)=>({id:index+1,qty,fee:qty*CONCESSION_FEE_PER_TONNE}));
+ return quantities.map((qty,index)=>({id:index+1,qty,fee:qty*CONCESSION_PRODUCTION*CONCESSION_FEE_PER_TONNE}));
 }
 
 function concessionStats(){
@@ -183,8 +184,8 @@ function purchaseConcession(i,id){
   note(p.name+' receives a $'+shortfall+' mandatory concession advance from Peru; deducted from final wealth.');
  }
  S.concessionDeck.splice(k,1);p.cash-=card.fee;
- p.concessions.push({id:card.id,qty:card.qty,remaining:card.qty,fee:card.fee});
- note(p.name+' purchases Concession #'+card.id+' ('+card.qty+'t) from Peru for $'+card.fee+'.');
+ p.concessions.push({id:card.id,qty:card.qty,remaining:card.qty*CONCESSION_PRODUCTION,fee:card.fee});
+ note(p.name+' purchases Concession #'+card.id+' ('+card.qty+' rounds, '+card.qty*CONCESSION_PRODUCTION+'t reserves) from Peru for $'+card.fee+'.');
  return true;
 }
 
@@ -198,10 +199,9 @@ function buyConcession(id){
 function botSetupConcession(i){
  const cash=S.players[i].cash;
  const available=S.concessionDeck.filter(c=>c.fee<=cash);
- // Preserve some working capital for Peru purchases and ship charters when feasible.
  const liquid=available.filter(c=>c.fee<=cash-6);
  const choices=liquid.length?liquid:available;
- const target=[8,10,6,8,10][i];
+ const target=[5,4,6,5,4][i];
  choices.sort((a,b)=>Math.abs(a.qty-target)-Math.abs(b.qty-target)||a.id-b.id);
  return choices[0]?.id;
 }
@@ -269,7 +269,7 @@ function automaticProduction(){
  S.players.forEach(p=>{
   let qty=0;
   p.concessions.forEach(c=>{if(c.remaining>0){
-   c.remaining--;p.stock++;qty++;
+   const amount=Math.min(CONCESSION_PRODUCTION,c.remaining);c.remaining-=amount;p.stock+=amount;qty+=amount;
    if(c.remaining===0)note(p.name+' exhausts Concession #'+c.id+' ('+c.qty+'t). Its card is turned sideways.');
   }});
   volume.push(qty);
@@ -285,16 +285,14 @@ function concessionDeckHTML(){
  const available=[...S.concessionDeck].sort((a,b)=>a.qty-b.qty||a.id-b.id);
  const p=S.players[0],forced=S.phase==='concessionMarket'&&mustReplaceConcession(0);
  return '<div class="concession-deck">'+available.map(c=>
- '<div class="concession-choice"><div class="concession-card"><small>PERUVIAN CONCESSION #'+c.id+'</small><b>'+c.qty+' tonnes</b><span>Fee $'+c.fee+'</span></div>'+
+ '<div class="concession-choice"><div class="concession-card"><small>PERUVIAN CONCESSION #'+c.id+'</small><b>'+c.qty+' rounds</b><span>'+c.qty*CONCESSION_PRODUCTION+'t total</span><span>Fee $'+c.fee+'</span></div>'+
  ((p.cash>=c.fee||forced)&&p.concessions.length<3?'<button onclick="buyConcession('+c.id+')">Purchase for $'+c.fee+(forced&&p.cash<c.fee?' (Peru advances $'+(c.fee-p.cash)+')':'')+'</button>':'<small>Unavailable — '+(p.concessions.length>=3?'3-card limit':'insufficient cash')+'</small>')+
  '</div>').join('')+'</div>';
 }
-
 function concessionSetupHTML(){
- return '<section class="charterbox"><h2>Opening concession · Peru Office</h2><p>Three cards were secretly removed from the <b>21-card deck</b>. Each merchant chooses one concession in First Player order. Cards hold <b>3–6 tonnes</b> and cost <b>$2 per tonne</b>.</p>'+
- '<div class="turnbox"><b>You (Yellow) choose.</b> Cash $'+S.players[0].cash+'. Place reserve cubes in a separate area behind your screen.</div>'+concessionDeckHTML()+'</section>';
+ return '<section class="charterbox"><h2>Opening concession · Peru Office</h2><p>Three cards were secretly removed from the <b>21-card deck</b>. Each merchant chooses one concession in First Player order. Cards produce for <b>3–6 rounds</b>, extract <b>2 tonnes per round</b>, and cost <b>$1 for each tonne of initial reserves</b> (a 3-round concession produces 6t and costs $6).</p>'+
+ '<div class="turnbox"><b>You (Yellow) choose.</b> Cash $'+S.players[0].cash+'. Place twice the printed rounds in reserve cubes behind your screen.</div>'+concessionDeckHTML()+'</section>';
 }
-
 function concessionMarketHTML(){
  const stats=concessionStats(),p=S.players[0],forced=mustReplaceConcession(0);
  return '<section class="charterbox"><h2>Concession Office · Round '+S.round+'</h2><p>The Peru market is complete. Buy another concession or pass. You may purchase <b>at most three concessions in the entire game</b>; exhausted cards stay on the table. New concessions start producing next round.</p>'+
@@ -305,29 +303,27 @@ function concessionMarketHTML(){
 
 function concessionHoldings(p,i){
  const cards=p.concessions.map((c,j)=>'<div class="concession-holder">'+
- '<div class="concession-card '+(c.remaining===0?'turned':'')+'"><small>Concession #'+c.id+' · Area '+String.fromCharCode(65+j)+'</small><b>'+c.qty+' tonnes</b><span>Fee $'+c.fee+'</span></div>'+
- '<small>'+(c.remaining===0?'EXHAUSTED': 'ACTIVE · 1t/round')+'</small></div>').join('');
+ '<div class="concession-card '+(c.remaining===0?'turned':'')+'"><small>Concession #'+c.id+' · Area '+String.fromCharCode(65+j)+'</small><b>'+c.qty+' rounds</b><span>'+c.qty*CONCESSION_PRODUCTION+'t initial reserves</span><span>Fee $'+c.fee+'</span></div>'+
+ '<small>'+(c.remaining===0?'EXHAUSTED': 'ACTIVE · 2t/round')+'</small></div>').join('');
  return '<div class="concession-holdings">'+cards+(p.concessions.length===0?'<small>No concession acquired</small>':'')+'</div>';
 }
 function reserveScreenHTML(){
  const p=S.players[0],areas=[0,1,2].map(i=>{
   const c=p.concessions[i];
   return '<div class="reserve-area"><b>Area '+String.fromCharCode(65+i)+'</b>'+
-   (c?'<small>Concession #'+c.id+'</small><span>'+c.remaining+' tonnes remaining</span><div class="reserve-cubes">'+cubes(c.remaining)+'</div>':'<small>Empty</small>')+'</div>';
+   (c?'<small>Concession #'+c.id+'</small><span>'+c.remaining+' tonnes remaining</span><small>'+Math.ceil(c.remaining/CONCESSION_PRODUCTION)+' production round(s) left</small><div class="reserve-cubes">'+cubes(c.remaining)+'</div>':'<small>Empty</small>')+'</div>';
  }).join('');
- return '<section class="reserve-screen"><h2>Your private reserve screen</h2><p>Three separate areas correspond to your three public concession cards. Other players cannot inspect the cubes behind your screen.</p><div class="reserve-areas">'+areas+'</div></section>';
+ return '<section class="reserve-screen"><h2>Your private reserve screen</h2><p>Each public card shows its producing lifespan. Each reserve starts with twice as many cubes as the printed number of rounds; other players cannot see the remaining cubes.</p><div class="reserve-areas">'+areas+'</div></section>';
 }
-
 function priority(i){return (i-S.firstPlayer+S.players.length)%S.players.length}
 function clockwise(){return S.players.map((_,j)=>(S.firstPlayer+j)%S.players.length)}
 function cubes(n){return '●'.repeat(Math.min(n,12))+(n>12?' +'+(n-12):'')}
 function options(arr){return arr.map((x,i)=>'<option value="'+i+'">'+x+'</option>').join('')}
 
 function fleet(n){
-const capacities=[3,4,5,6,6];for(let i=3;i<n;i++)capacities.splice(1,0,4,4);
-return capacities.map((cap,index)=>({id:index+1,cap,zone:-1,cargo:0,owner:null,pawn:null}));
+ const capacities=n===5?[3,3,4,4,4,5,5,6,6]:n===4?[3,3,4,5,5,6,6]:[3,4,5,6,6];
+ return capacities.map((cap,index)=>({id:index+1,cap,zone:-1,cargo:0,owner:null,pawn:null}));
 }
-
 function ownedShips(i){return S.boats.filter(b=>b.owner===i)}
 function freePawns(i){return 2-ownedShips(i).length}
 function nextPawn(i){return [0,1].find(k=>!ownedShips(i).some(b=>b.pawn===k))}
@@ -341,8 +337,11 @@ return '<div class="ship-graphic"><div class="ship-hull" style="width:'+(36+b.ca
 }
 
 
-function openingZone(cap){return cap===3?0:cap===4?3:2}
-function openingZoneName(cap){return cap===3?'Peru — buy in round 1':cap===4?'South Atlantic — Peru in round 2':'Europe — Peru in round 3'}
+function openingZone(cap){return cap===3?0:cap===4?3:cap===5?2:1}
+function openingZoneName(cap){
+ return cap===3?'Peru — buy in round 1':cap===4?'South Atlantic — Peru in round 2':
+ cap===5?'Europe — ships start here':'North Atlantic — Europe in round 2';
+}
 function chooseOpeningShip(id){
 if(S.phase!=='setupShips')return;
 const order=clockwise(),i=order[S.setupCursor];
@@ -356,7 +355,7 @@ if(S.phase!=='setupShips'||!b||b.owner!==null)throw Error('Opening ship is not a
 if(ownedShips(i).length!==0)throw Error('Opening charter already assigned');
 b.owner=i;b.pawn=0;
 S.setupCursor++;
-note(S.players[i].name+' places their first pawn on '+shipName(b)+' — starts in '+(b.cap===3?'Peru':b.cap===4?'the South Atlantic':'Europe')+'.');
+note(S.players[i].name+' places their first pawn on '+shipName(b)+' — starts in '+(['Peru','North Atlantic','Europe','South Atlantic'][openingZone(b.cap)])+'.');
 }
 function botOpeningShip(i){
 const available=S.boats.filter(b=>b.owner===null);
@@ -383,7 +382,7 @@ const order=clockwise(),current=order[S.setupCursor];
 const available=S.boats.filter(b=>b.owner===null).sort((a,b)=>a.cap-b.cap||a.id-b.id);
 return '<section class="charterbox"><h2>Opening voyage · Place your first pawn</h2><p>In First Player order, every merchant selects exactly one vessel for their first charter <b>at no cost</b>. The second pawn stays free. Once everyone has chosen, the entire fleet is placed along the route by ship size.</p>'+
 '<div class="turnbox"><b>'+S.players[current].name+' chooses</b> · '+(S.setupCursor+1)+' of '+S.players.length+
-'<p>3t vessels begin in <b>Peru</b>; 4t vessels in the <b>South Atlantic</b>; 5t and 6t vessels in <b>Europe</b>.</p></div>'+
+'<p>3t vessels begin in <b>Peru</b>; 4t in the <b>South Atlantic</b>; 5t in <b>Europe</b>; 6t in the <b>North Atlantic</b>.</p></div>'+
 '<div class="opening-fleet">'+available.map(b=>'<div class="opening-vessel">'+shipIllustration(b)+'<p><small>'+openingZoneName(b.cap)+'</small></p>'+
 (current===0?'<button onclick="chooseOpeningShip('+b.id+')">Place first pawn here</button>':'')+'</div>').join('')+'</div></section>';
 }
