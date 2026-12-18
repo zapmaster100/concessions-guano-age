@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Concessions: The Guano Age — v0.6.1</title>
+<title>Concessions: The Guano Age — v0.7.0</title>
 <style>
 body{font:15px Georgia,serif;background:#eee4ce;color:#32291e;max-width:1150px;margin:auto;padding:22px}
 h1,h2{color:#583b22}button,select,input{font:inherit;padding:7px;margin:3px;border:1px solid #947b58;border-radius:4px;background:#fffaf0}
@@ -62,7 +62,7 @@ small{color:#685b49}.ship{display:inline-block;padding:5px;background:#e8dcc4;ma
 @media(max-width:600px){.opening-fleet{grid-template-columns:repeat(2,minmax(0,1fr))}.opening-vessel{padding:7px}.opening-vessel button{font-size:13px}}
 </style>
 <h1>Concessions <small>— The Guano Age</small></h1>
-<p><strong>Version 0.6.1 · Build 028</strong> · 1 human vs 2–4 bots · five-player default · $30 starting cash · one 18t concession each · 12 rounds · closed-hand extraction · 2t dock limit.</p>
+<p><strong>Version 0.7.0 · Build 029</strong> · 1 human vs 2–4 bots · five-player default · $30 starting cash · public concession cards · automatic 1t per active card · 12 rounds · 2t dock limit.</p>
 <section><label>Players <select id="count"><option>3</option><option>4</option><option selected>5</option></select></label><button onclick="start()">New game</button><button type="button" id="rulesButton" onclick="document.getElementById('rulesDialog').showModal()" aria-haspopup="dialog" aria-controls="rulesDialog">📜 Rules</button><span id="status"></span></section>
 
 <dialog id="rulesDialog" aria-labelledby="rulesTitle">
@@ -72,38 +72,43 @@ small{color:#685b49}.ship{display:inline-block;padding:5px;background:#e8dcc4;ma
  </div>
 
 
+
  <div class="rules-body">
-  <p class="rules-lead">Each merchant holds an equal guano concession in Peru. Extract secretly, compete for visiting ships, and sell into changing European ports. The richest house after outstanding loan debt wins.</p>
-  <div class="rules-steps"><span>Setup · Choose a ship</span><span>1 · Secret extraction</span><span>2 · Trade Peru</span><span>3 · Europe</span><span>4 · Charter</span><span>5 · Sail</span></div>
-  <div class="rules-section"><h3>Setup · One concession per merchant</h3>
+  <p class="rules-lead">Acquire guano concessions from Peru, charter Atlantic ships, bargain at the docks, and profit from European markets. The merchant with the most cash after loan debt wins.</p>
+  <div class="rules-steps"><span>Setup · First concession and ship</span><span>1 · Automatic production</span><span>2 · Peru market</span><span>3 · Purchase concessions</span><span>4 · Europe</span><span>5 · Charter ships</span><span>6 · Move ships</span></div>
+  <div class="rules-section"><h3>Opening concessions and ships</h3>
    <ul>
-    <li>Every merchant begins with <strong>$30</strong>, an equal <strong>18-tonne Peruvian guano concession</strong>, and two charter pawns. These concessions are inherent to the players; there is <strong>no concession deck, purchasing, or licence renewal</strong>.</li>
-    <li>The exclusive concession expires after <strong>12 production rounds</strong>, even if guano remains underground. Unextracted reserves are worthless at the end.</li>
-    <li>Each player chooses one free opening ship. At five players there are nine communal ships: 2×3t, 3×4t, 2×5t, 2×6t. 3t ships begin at Peru, 4t in South Atlantic, 5t in Europe, and 6t in North Atlantic.</li>
+    <li>Each of 3–5 merchants begins with <strong>$30</strong> and two charter pawns, but no concession or stock. Every player <strong>must purchase one concession</strong> in first-player order before choosing an opening ship.</li>
+    <li>The original 21-card concession deck contains five 3-round, six 4-round, six 5-round and four 6-round cards. Remove <strong>three unseen cards</strong>, leaving 18 available.</li>
+    <li>Each concession produces <strong>1 tonne in every active round</strong>. Thus 3-, 4-, 5- and 6-round concessions produce 3, 4, 5 and 6 tonnes respectively, and cost <strong>$3, $4, $5 or $6</strong> upfront. All production is automatic and public.</li>
+    <li>Each house chooses one free opening ship. The five-player fleet has 2×3t, 3×4t, 2×5t and 2×6t vessels. Their initial zones depend on size: 3t at Peru, 4t South Atlantic, 5t Europe, 6t North Atlantic.</li>
    </ul>
   </div>
-  <div class="rules-section"><h3>1. Closed-hand extraction</h3>
-   <p>At the start of each of the <strong>12 production rounds</strong>, every player secretly commits <strong>0, 1 or 2 tonnes</strong>, up to their remaining guano reserves. All amounts are revealed together and moved to each player's Peru dock. A merchant may extract up to 2t <strong>total</strong> per round. No extraction payment is required.</p>
-   <p>The concession's fixed term advances every round, even if a merchant extracts zero.</p>
+  <div class="rules-section"><h3>1. Concession production — twelve rounds</h3>
+   <p>At the beginning of each round, <strong>every active concession produces exactly 1 tonne</strong> of guano onto its owner's Peru dock. A card's remaining rounds decrease by one. When its last tonne is produced, turn it sideways as depleted.</p>
+   <p>There is <strong>no secret extraction commitment</strong>, no production choice, and <strong>no limit to how many concessions may be active at the same time</strong>. Multiple concessions produce simultaneously, including those newly purchased in the previous round.</p>
   </div>
   <div class="rules-section"><h3>2. Peru market and dock limit</h3>
    <ul>
-    <li>Sellers with guano on their docks set a minimum <strong>Precio</strong>. Owners of chartered ships at Peru submit a buying <strong>Oferta</strong>. Highest buyer bids resolve first against the lowest qualifying seller.</li>
-    <li>Buyers pay their full offered price, not the seller's minimum. Purchases cannot exceed the hold or available cash. These pricing mechanics are unchanged for this playtest.</li>
-    <li>After all purchases, each merchant may retain only <strong>2 tonnes</strong> on their dock. Additional unsold guano is <strong>permanently discarded</strong>, not returned underground. Guano may temporarily exceed 2t before the market resolves.</li>
+    <li>Merchants with dock stock announce a minimum asking price (<strong>Precio</strong>); buyers with chartered ships at Peru submit their offers (<strong>Oferta</strong>). Highest buyer offers resolve against the cheapest qualifying sellers.</li>
+    <li>Ships purchase only what fits their holds and the owner's cash. The seller receives the buyer's <strong>full offered price</strong>; this market rule remains unchanged for the prototype.</li>
+    <li><strong>After all purchases finish, each merchant may retain at most 2 tonnes on the dock.</strong> Any unsold excess is immediately and permanently discarded. It is legal to produce more than 2 tonnes before the market, but any excess must sell that round or be lost.</li>
    </ul>
   </div>
-  <div class="rules-section"><h3>Bank of Peru · Loans</h3>
-   <p>Each bank note creates $10 of debt and pays out $9, then $8, then $7, and so on as notes remain outstanding (minimum $1). Merchants may borrow or repay $10 notes at any time. Debt reduces final cash. Bots avoid unnecessary borrowing before their first European sale.</p>
+  <div class="rules-section"><h3>3. Buy more concessions</h3>
+   <p>After the Peru market, merchants may purchase <strong>any number</strong> of remaining concession cards in turn order, or pass. There is <strong>no limit on owned or active concessions</strong>; all produce 1t per round beginning the next round. Buying is optional after the mandatory opening purchase. There are no forced replacements when earlier cards deplete. Cards may not be bought once production ends.</p>
   </div>
-  <div class="rules-section"><h3>3. Europe · Manifests and prices</h3>
-   <p>Loaded ships at European ports secretly commit or bluff. All ships unloading at the same port get the same clearing price; every 2t unloaded reduces that price by $1. European ports recover $1 per round up to $25, with half-filled levels carrying forward. A bluff-only ship can hold its cargo in Europe.</p>
+  <div class="rules-section"><h3>Bank of Peru · Promissory loans</h3>
+   <p>Each loan adds $10 to debt, with cash proceeds of $9 for the first outstanding note, then $8, $7, etc., down to a minimum $1. Borrow at any time and repay a note for $10. Subtract unpaid debt from final cash. Bots avoid speculative early borrowing.</p>
   </div>
-  <div class="rules-section"><h3>4. Charter auctions and ship movement</h3>
-   <p>After European sales, available ships are auctioned through simultaneous sealed bids for picking priority. Winners pay their own bids. Each merchant can have up to two active charter pawns. Ships move at the end of each round: Europe → South Atlantic → Peru → North Atlantic → Europe. Arrival markets occur the following round.</p>
+  <div class="rules-section"><h3>4. Europe · Manifests and prices</h3>
+   <p>Loaded ships at Europe commit or bluff using face-down markers. A bluff-only ship can retain its cargo. Each port clears all committed cargo at one price, reduced by $1 per 2t unloaded, with partial levels carrying over. European demand raises prices by $1 per round up to $25.</p>
   </div>
-  <div class="rules-section"><h3>End of the Guano Age</h3>
-   <p>Round <strong>12</strong> is the final extraction and Peru-trading round. Docks then close. The fleet receives two final sea movements and a final European sale window. Including these last voyages, the game concludes during round 14. The merchant with most cash minus remaining bank debt wins.</p>
+  <div class="rules-section"><h3>5. Charter auctions and movement</h3>
+   <p>Available ships at Europe are chartered with a simultaneous secret bid for pick order. Winning merchants pay their own bids. A player may operate two charter pawns. Ships move at each round's end Europe → South Atlantic → Peru → North Atlantic → Europe, and only trade on rounds following their arrival.</p>
+  </div>
+  <div class="rules-section"><h3>Fixed end of the Guano Age</h3>
+   <p><strong>Round 12</strong> is the final round of concession production and Peru trading. The docks then close. Two final ship movements and European sale windows allow cargo to finish its voyage. The last sale is in round 14; the merchant with the most cash minus debt wins. Unsold dock guano has no final value.</p>
   </div>
  </div>
 </dialog>
@@ -113,24 +118,121 @@ const names=['You (Yellow)','Blue','Green','Red','Purple'],colors=['#e5b83c','#5
 const ports=['Liverpool','Le Havre','Hamburg','Antwerp','Rotterdam','Bremen'];
 const START_CASH=30;
 const PRODUCTION_ROUNDS=12;
-const INITIAL_RESERVE=18;
 const DOCK_LIMIT=2;
-const EXTRACTION_LIMIT=2;
+const CONCESSION_OUTPUT=1;
 let S=null,logs=[];
 function note(t){logs.unshift('Round '+S.round+': '+t);document.getElementById('log').textContent=logs.slice(0,70).join('\n')}
 function money(n){return '$'+n}
 function start(){
  const n=+document.getElementById('count').value;logs=[];
+ const deck=makeConcessionDeck(),removed=[];
+ for(let k=0;k<3;k++){const j=Math.floor(Math.random()*deck.length);removed.push(deck.splice(j,1)[0]);}
  S={round:1,firstPlayer:0,finalMoves:0,finalSalePending:false,exhausted:false,docksClosed:false,
-  phase:'setupShips',extraction:null,setupCursor:0,auction:null,auctionReady:false,euro:null,euroReport:null,
+  phase:'setupConcessions',setupConcessionCursor:0,setupCursor:0,purchaseCursor:0,auction:null,auctionReady:false,euro:null,euroReport:null,
   players:Array.from({length:n},(_,i)=>({
    name:names[i],cash:START_CASH,debt:0,loans:0,hasEuropeanSale:false,
-   stock:0,reserve:INITIAL_RESERVE,extractedTotal:0,discardedTotal:0
+   stock:0,extractedTotal:0,discardedTotal:0,concessions:[]
   })),
-  lastProduction:null,
+  concessionDeck:deck,removedConcessions:removed,lastProduction:null,
   boats:fleet(n),markets:ports.slice(0,n).map((name,i)=>({name,price:9+i*2,fill:0})),offers:[],asks:[]
  };
- note('Every merchant receives one 18-tonne Peruvian concession valid for 12 extraction rounds. Select an opening ship at no cost.');render();
+ note('Three concessions are removed unseen. Each merchant must buy one opening concession, then choose a ship.');render();
+}
+function makeConcessionDeck(){
+ const quantities=[3,3,3,3,3,4,4,4,4,4,4,5,5,5,5,5,5,6,6,6,6];
+ return quantities.map((qty,index)=>({id:index+1,qty,fee:qty}));
+}
+function purchaseConcession(i,id){
+ const active=S.phase==='setupConcessions'?clockwise()[S.setupConcessionCursor]===i:
+   S.phase==='concessionMarket'&&clockwise()[S.purchaseCursor]===i;
+ const p=S.players[i],k=S.concessionDeck.findIndex(c=>c.id===id);
+ if(!active||S.exhausted||k<0)return false;
+ const card=S.concessionDeck[k];if(p.cash<card.fee)return false;
+ S.concessionDeck.splice(k,1);p.cash-=card.fee;
+ p.concessions.push({id:card.id,qty:card.qty,remaining:card.qty,fee:card.fee});
+ note(p.name+' buys Concession #'+card.id+' ('+card.qty+' rounds at 1t/round) for $'+card.fee+'.');
+ return true;
+}
+function buyConcession(id){
+ if(S.phase!=='setupConcessions'&&S.phase!=='concessionMarket')return;
+ if(!purchaseConcession(0,id)){alert('This concession is not available or cannot be afforded.');return}
+ if(S.phase==='setupConcessions'){S.setupConcessionCursor++;completeConcessionSetup();}
+ else render();
+}
+function botSetupConcession(i){
+ const p=S.players[i],options=S.concessionDeck.filter(c=>c.fee<=p.cash);
+ const target=[5,5,6,5,4][i];
+ return options.sort((a,b)=>Math.abs(a.qty-target)-Math.abs(b.qty-target)||a.id-b.id)[0]?.id;
+}
+function completeConcessionSetup(){
+ if(S.phase!=='setupConcessions')return;
+ const order=clockwise();
+ while(S.setupConcessionCursor<order.length&&order[S.setupConcessionCursor]!==0){
+  const i=order[S.setupConcessionCursor],id=botSetupConcession(i);
+  if(id===undefined||!purchaseConcession(i,id))throw Error('Bot failed to purchase required opening concession');
+  S.setupConcessionCursor++;
+ }
+ if(S.setupConcessionCursor>=S.players.length){
+  S.phase='setupShips';S.setupCursor=0;
+  note('Every merchant owns an opening concession. Select the first ship; active cards will produce one tonne each.');
+ }
+ render();
+}
+function botAdditionalConcession(i){
+ const p=S.players[i],active=p.concessions.filter(c=>c.remaining>0).length;
+ if(!S.concessionDeck.length||S.round>=PRODUCTION_ROUNDS||p.cash<12)return null;
+ const totalActive=S.players.reduce((n,p)=>n+p.concessions.filter(c=>c.remaining>0).length,0);
+ const futureShips=S.boats.filter(b=>b.owner!==null&&(b.zone===0||b.zone===3)&&b.cargo<b.cap);
+ const nearCapacity=futureShips.reduce((n,b)=>n+b.cap-b.cargo,0);
+ // Optional purchases compete against the need to hire ships and buy cargo.
+ // Do not automatically flood Peru when existing active output already exceeds demand.
+ const demandTarget=Math.max(5,Math.min(9,Math.round(nearCapacity*.75)+2));
+ const scarcity=active===0?1:totalActive<demandTarget?Math.max(0.2,(demandTarget-totalActive)/5):0;
+ if(scarcity===0||Math.random()>(active===0?.9:Math.min(.58,scarcity)))return null;
+ const affordable=S.concessionDeck.filter(c=>c.fee<=p.cash-10);
+ if(!affordable.length)return null;
+ const remainingRounds=PRODUCTION_ROUNDS-S.round;
+ const choices=affordable.filter(c=>remainingRounds>=2).sort((a,b)=>Math.abs(a.qty-Math.min(5,remainingRounds))-Math.abs(b.qty-Math.min(5,remainingRounds))||a.id-b.id);
+ return choices[0]?.id??null;
+}
+function beginConcessionMarket(){
+ if(S.exhausted||S.docksClosed||S.round>=PRODUCTION_ROUNDS){initEurope();return;}
+ S.phase='concessionMarket';S.purchaseCursor=0;advanceConcessionMarket();
+}
+function advanceConcessionMarket(){
+ if(S.phase!=='concessionMarket')return;
+ const order=clockwise();
+ while(S.purchaseCursor<order.length){
+  const i=order[S.purchaseCursor];
+  if(i===0){render();return;}
+  const id=botAdditionalConcession(i);
+  if(id!==null)purchaseConcession(i,id);
+  S.purchaseCursor++;
+ }
+ initEurope();
+}
+function finishConcessionPurchases(){
+ if(S.phase!=='concessionMarket'||clockwise()[S.purchaseCursor]!==0)return;
+ S.purchaseCursor++;advanceConcessionMarket();
+}
+function concessionDeckHTML(){
+ return '<div class="concession-deck">'+[...S.concessionDeck].sort((a,b)=>a.qty-b.qty||a.id-b.id).map(c=>
+ '<div class="concession-choice"><div class="concession-card"><small>PERUVIAN CONCESSION #'+c.id+'</small><b>'+c.qty+' producing rounds</b><span>1 tonne per round</span><span>Price $'+c.fee+'</span></div>'+
+ (S.players[0].cash>=c.fee?'<button onclick="buyConcession('+c.id+')">Buy for $'+c.fee+'</button>':'<small>Borrow to afford this card</small>')+'</div>').join('')+'</div>';
+}
+function concessionSetupHTML(){
+ return '<section class="charterbox"><h2>Opening concession · Peru Office</h2><p>Everyone <b>must buy one concession</b> before selecting an opening ship. Three of the 21 cards have been removed unseen. Cards provide <b>3–6 producing rounds</b>, each giving <b>1 tonne per round</b>. Price is $1 for each tonne the concession will produce.</p><div class="turnbox"><b>Your turn to buy.</b> Starting cash $'+S.players[0].cash+'. Production is automatic, and the Guano Age has <b>12 production rounds</b>.</div>'+concessionDeckHTML()+'</section>';
+}
+function concessionMarketHTML(){
+ const p=S.players[0],active=p.concessions.filter(c=>c.remaining>0).length;
+ return '<section class="charterbox"><h2>Concession Office · After Peru market</h2><p>Buy any number of available concessions or pass. <b>All active cards produce simultaneously</b> starting next round, at 1 tonne each per round. There is <b>no limit</b> on total or active concessions, but unsold dock stock over 2t is lost after trading.</p>'+
+ '<p><b>Cash:</b> $'+p.cash+' · <b>Debt:</b> $'+p.debt+' · <b>Owned:</b> '+p.concessions.length+' · <b>Active:</b> '+active+' · <b>Cards remaining:</b> '+S.concessionDeck.length+'</p>'+
+ concessionDeckHTML()+'<button onclick="finishConcessionPurchases()">Done buying — continue to Europe</button></section>';
+}
+function concessionHoldings(p){
+ const cards=p.concessions.map(c=>'<div class="concession-holder"><div class="concession-card '+(c.remaining===0?'turned':'')+'"><small>Concession #'+c.id+'</small><b>'+c.qty+' rounds</b><span>1t per round</span><span>Paid $'+c.fee+'</span></div>'+
+ '<small>'+(c.remaining===0?'DEPLETED':'ACTIVE · '+c.remaining+' rounds left')+'</small></div>').join('');
+ return '<div class="concession-holdings">'+cards+'</div>';
 }
 
 function playerWealth(p){return p.cash-(p.debt||0)}
@@ -193,60 +295,28 @@ function financeHTML(){
 }
 
 function automaticProduction(){
- if(S.exhausted||S.round>PRODUCTION_ROUNDS){S.phase='peru';render();return;}
- const botChoices=Array(S.players.length).fill(null);
- for(let i=1;i<S.players.length;i++)botChoices[i]=botExtraction(i);
- S.extraction={round:S.round,botChoices};S.phase='extraction';
- note('Secret production choices: each merchant commits 0, 1 or 2 tonnes.');render();
-}
-function extractionMax(i){
- return (!S.exhausted&&S.round<=PRODUCTION_ROUNDS)?Math.min(EXTRACTION_LIMIT,S.players[i].reserve):0;
-}
-
-function botExtraction(i){
- const p=S.players[i],max=extractionMax(i);if(max===0)return 0;
- const capacity=S.boats.filter(b=>b.owner!==null&&b.zone===0&&b.cargo<b.cap)
-  .reduce((n,b)=>n+b.cap-b.cargo,0);
- const stock=S.players.reduce((n,x)=>n+x.stock,0);
- const available=Math.max(0,capacity-stock);
- if(capacity===0&&p.stock>=DOCK_LIMIT)return 0;
- const approaching=S.boats.filter(b=>b.owner!==null&&b.zone===3).length;
- const target=capacity===0?(p.stock>=DOCK_LIMIT?0:approaching?1:0):
-  Math.min(2,Math.ceil(available/S.players.length))+(p.stock===0?1:0);
- const adjustment=Math.random()<.25?-1:Math.random()<.55?0:1;
- return Math.max(0,Math.min(max,target+adjustment));
-}
-function commitExtraction(qty){
- if(S.phase!=='extraction'||!S.extraction||!Number.isInteger(qty)||qty<0||qty>extractionMax(0)){
-  alert('Choose 0, 1 or 2 tonnes within your remaining concession reserves.');return;
- }
- const quantities=[qty,...S.extraction.botChoices.slice(1)];
- S.players.forEach((p,i)=>{
-  const q=quantities[i];
-  if(q){p.reserve-=q;p.stock+=q;p.extractedTotal+=q;}
+ if(S.exhausted||S.round>PRODUCTION_ROUNDS){S.phase='peru';render();return}
+ const volume=[];
+ S.players.forEach(p=>{
+  let produced=0;
+  p.concessions.forEach(c=>{
+   if(c.remaining>0){
+    c.remaining--;p.stock+=CONCESSION_OUTPUT;p.extractedTotal+=CONCESSION_OUTPUT;produced+=CONCESSION_OUTPUT;
+    if(c.remaining===0)note(p.name+' depletes Concession #'+c.id+'.');
+   }
+  });
+  volume.push(produced);
  });
- S.lastProduction={round:S.round,byPlayer:quantities};
- note('Closed hands revealed: '+S.players.map((p,i)=>p.name+' '+quantities[i]+'t').join('; ')+'.');
- S.extraction=null;S.phase='peru';render();
+ S.lastProduction={round:S.round,byPlayer:volume};
+ note('Automatic production: '+S.players.map((p,i)=>p.name+' '+volume[i]+'t').join('; ')+'.');
+ S.phase='peru';render();
 }
 
 function reserveScreenHTML(){
- const p=S.players[0];
- return '<section class="reserve-screen"><h2>Your Peruvian concession · Private reserves</h2>'+
- '<p>You own one concession for '+PRODUCTION_ROUNDS+' production rounds, initially containing '+INITIAL_RESERVE+' tonnes. It expires after round '+PRODUCTION_ROUNDS+', even if unextracted guano remains.</p>'+
- '<div class="reserve-area"><b>Underground: '+p.reserve+'t</b> · Extracted '+p.extractedTotal+'t · Discarded at dock '+p.discardedTotal+'t'+
- '<div class="reserve-cubes">'+cubes(p.reserve)+'</div></div></section>';
-}
-
-function extractionHTML(){
- const p=S.players[0],max=extractionMax(0);
- const boats=S.boats.filter(b=>b.owner!==null&&b.zone===0&&b.cargo<b.cap);
- const capacity=boats.reduce((n,b)=>n+b.cap-b.cargo,0);
- return '<section class="charterbox"><h2>Closed-hand extraction · Round '+S.round+' of '+PRODUCTION_ROUNDS+'</h2>'+
- '<p><b>Commit secretly</b> how much guano to extract. Every merchant reveals at once. Total reserves begin at 18t per house. Extraction is limited to 2t per merchant, regardless of how many concessions they own.</p>'+
- '<div class="turnbox">Your remaining concession: <b>'+p.reserve+'t</b> · Your dock: <b>'+p.stock+'t</b> · Ships at Peru: <b>'+boats.length+'</b> with <b>'+capacity+'t</b> empty capacity. <b>Only 2t may remain on your dock after trading.</b> Excess is permanently discarded.</div>'+
- '<p>Your concession expires after round 12, regardless of how much remains underground. Other merchants have already committed, but their choices are hidden.</p>'+
- [0,1,2].map(q=>'<button onclick="commitExtraction('+q+')" '+(q>max?'disabled':'')+'>Reveal closed hand: '+q+' tonne'+(q===1?'':'s')+'</button>').join('')+'</section>';
+ const p=S.players[0],active=p.concessions.filter(c=>c.remaining>0);
+ return '<section class="reserve-screen"><h2>Your Peruvian concessions</h2><p>Active concessions produce <b>1 tonne each per round</b> automatically. More cards mean more production, but your Peru dock retains at most 2 tonnes after each market.</p>'+
+ '<div class="reserve-area"><b>Active concessions:</b> '+active.length+' · <b>Extracted:</b> '+p.extractedTotal+'t · <b>Discarded:</b> '+p.discardedTotal+'t'+
+ '<div class="reserve-cubes">'+active.map(c=>'<small>#'+c.id+': '+c.remaining+'t left</small> '+cubes(c.remaining)).join(' ')+'</div></div></section>';
 }
 
 function priority(i){return (i-S.firstPlayer+S.players.length)%S.players.length}
@@ -306,7 +376,7 @@ function completeOpeningSelections(){
  }
  if(S.setupCursor>=S.players.length){
   S.boats.forEach(b=>{b.zone=openingZone(b.cap)});
-  note('Fleet placed. Round 1 begins with simultaneous closed-hand extraction; the Peru market follows.');
+  note('Fleet placed. Round 1 begins with automatic production from every active concession.');
   automaticProduction();
  }else render();
 }
@@ -486,10 +556,11 @@ function render(){
  const p=S.players[0],a=document.getElementById('app');
  document.getElementById('status').textContent=' Round '+S.round+' · '+S.phase;
  let out='<section><h2>Turn Order</h2><p><b>First Player marker:</b> <span style="color:'+colors[S.firstPlayer]+';font-weight:bold">◆ '+S.players[S.firstPlayer].name+'</span> · Clockwise: '+clockwise().map(i=>(i===S.firstPlayer?'◆ ':'')+S.players[i].name).join(' → ')+'</p><small>Peru seller ties: earlier in turn order first. Buyer ties: later in turn order first. Charter ties: earlier in turn order first.</small></section>'+financeHTML()+
- '<section><h2>Merchant Houses</h2><p>Each merchant holds an equal '+INITIAL_RESERVE+'t concession, valid through production round '+PRODUCTION_ROUNDS+'.</p><div class="grid">'+S.players.map((x,i)=>'<div class="player" style="border-top:5px solid '+colors[i]+'"><b>'+x.name+'</b><p>Cash '+money(x.cash)+' · Debt '+money(x.debt||0)+' ('+(x.loans||0)+' notes) · Peru dock stock '+x.stock+'t · Wasted '+x.discardedTotal+'t</p>'+ships(x,i)+'</div>').join('')+'</div></section>';
- if(S.lastProduction)out+='<section><h2>Last extraction revealed · Round '+S.lastProduction.round+'</h2><p>'+S.players.map((x,i)=>x.name+': <b>'+S.lastProduction.byPlayer[i]+'t</b>').join(' · ')+'</p></section>';
- out+=reserveScreenHTML();
- if(S.phase==='extraction')out+=extractionHTML();
+ '<section><h2>Merchant Houses</h2><p>Concessions automatically produce 1t per active card each round. Production ends after round '+PRODUCTION_ROUNDS+'.</p><div class="grid">'+S.players.map((x,i)=>'<div class="player" style="border-top:5px solid '+colors[i]+'"><b>'+x.name+'</b><p>Cash '+money(x.cash)+' · Debt '+money(x.debt||0)+' ('+(x.loans||0)+' notes) · Dock stock '+x.stock+'t · Wasted '+x.discardedTotal+'t · Active concessions '+x.concessions.filter(c=>c.remaining>0).length+'</p>'+concessionHoldings(x) +ships(x,i)+'</div>').join('')+'</div></section>';
+ if(S.lastProduction)out+='<section><h2>Automatic production · Round '+S.lastProduction.round+'</h2><p>'+S.players.map((x,i)=>x.name+': <b>'+S.lastProduction.byPlayer[i]+'t</b>').join(' · ')+'</p></section>';
+ if(S.players[0].concessions.length)out+=reserveScreenHTML();
+ if(S.phase==='setupConcessions')out+=concessionSetupHTML();
+ else if(S.phase==='concessionMarket')out+=concessionMarketHTML();
  else if(S.phase==='setupShips')out+=openingSetupHTML();
  out+=boardHTML();out+=portHTML();
  if(['charter','charterReveal','charterPick','charterResults'].includes(S.phase))out+=charterHTML();
@@ -597,9 +668,9 @@ function finishMarket(){
  }});
  if(S.round>=PRODUCTION_ROUNDS&&!S.docksClosed){
   S.exhausted=true;S.docksClosed=true;S.finalMoves=2;
-  note('Round 12: extraction and Peru trading end. Two final sea movements and one final European sale remain.');
+  note('Round '+PRODUCTION_ROUNDS+': concessions stop producing and Peru trading ends. Two final sea movements and one last European sale remain.');
  }
- initEurope();
+ beginConcessionMarket();
 }
 
 function marketAll(){while(S.phase==='marketResolve')marketStep()}

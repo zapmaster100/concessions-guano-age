@@ -5,6 +5,7 @@ const test=require('node:test');
 const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
 const script=html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
 assert.ok(script,'game script exists');
+
 function game(n=5,opts={}){
  const elements={count:{value:String(n)},status:{},app:{},log:{},ask:{value:'7'},bid:{value:'10'},portChoice:{value:'0'},markerChoice:{value:'real'}};
  const alerts=[];
@@ -12,11 +13,12 @@ function game(n=5,opts={}){
  const runtime=run({getElementById:id=>elements[id]||{value:'0',checked:true}},msg=>alerts.push(msg));
  const g={state:runtime.getState(),eval:runtime.evalCode,elements,alerts};
  if(opts.setup!==false){
+  assert.equal(g.state.phase,'setupConcessions');
+  const c=g.state.concessionDeck.find(x=>x.qty===(opts.concessionSize||5))||g.state.concessionDeck[0];
+  g.eval('buyConcession('+c.id+')');
   assert.equal(g.state.phase,'setupShips');
   const b=g.state.boats.find(x=>x.cap===(opts.shipSize||3));
   g.eval('chooseOpeningShip('+b.id+')');
-  assert.equal(g.state.phase,'extraction');
-  g.eval('commitExtraction(2)');
   assert.equal(g.state.phase,'peru');
  }
  if(opts.auction){
@@ -41,21 +43,20 @@ function assertFleet(g,n){
  s.players.forEach((p,i)=>assert.ok(s.boats.filter(b=>b.owner===i).length<=2));
 }
 function assertInvariants(g){
- const s=g.state;
+ const s=g.state,ids=[];
  for(const p of s.players){
-  assert.ok(p.reserve>=0&&p.reserve<=18);
-  assert.equal(p.extractedTotal+p.reserve,18);
-  assert.ok(p.cash>=0);
-  assert.ok(p.debt>=0);
-  assert.ok(p.stock>=0);
+  assert.ok(p.cash>=0);assert.ok(p.debt>=0);assert.ok(p.stock>=0);
+  for(const c of p.concessions){assert.ok(c.remaining>=0&&c.remaining<=c.qty);ids.push(c.id);}
  }
+ ids.push(...s.concessionDeck.map(x=>x.id),...s.removedConcessions.map(x=>x.id));
+ assert.equal(ids.length,21);assert.equal(new Set(ids).size,21);
  assertFleet(g,s.players.length);
 }
-function advanceUntil(g,phase,max=150){
+function advanceUntil(g,phase,max=350){
  let steps=0;
  while(g.state.phase!==phase&&g.state.phase!=='end'&&steps++<max){
   const s=g.state,p=s.phase;
-  if(p==='extraction')g.eval('commitExtraction('+g.eval('extractionMax(0)')+')');
+  if(p==='concessionMarket')g.eval('finishConcessionPurchases()');
   else if(p==='charter'||p==='charterReveal'||p==='charterPick'||p==='charterResults')processAuction(g,0);
   else if(p==='peru')g.eval('peru()');
   else if(p==='marketResolve')g.eval('marketAll()');
@@ -187,12 +188,12 @@ test('complete games finish after 12 production rounds and two final sea moves',
  }
 });
 
-test('movement is final step and next round begins with closed-hand extraction',()=>{
+test('movement is final step and next round begins with automatic concession production',()=>{
  const g=game(3),s=g.state;
  s.phase='sail';const round=s.round,b=s.boats.find(x=>x.zone===3);
  g.eval('sail()');
- assert.equal(s.round,round+1);assert.equal(s.phase,'extraction');
- assert.equal(s.lastProduction.round,round);
+ assert.equal(s.round,round+1);assert.equal(s.phase,'peru');
+ assert.equal(s.lastProduction.round,s.round);
  assert.equal(b.zone,0);
 });
 test('ships arriving in Europe from movement cannot unload until following round',()=>{
@@ -201,7 +202,7 @@ test('ships arriving in Europe from movement cannot unload until following round
  b.zone=1;b.cargo=1;
  s.phase='sail';g.eval('sail()');
  assert.equal(s.round,round+1);assert.equal(b.zone,2);assert.equal(b.cargo,1);
- assert.equal(s.phase,'extraction');
+ assert.equal(s.phase,'peru');
 });
 test('ships sold in Europe can be auctioned before end-of-round movement',()=>{
  const g=game(3),s=g.state;
@@ -243,13 +244,14 @@ test('all nine ships in five-player fleet have balanced hulls and capacity 40 to
 });
 test('opening setup legend identifies North Atlantic start for six-tonne ships',()=>{
  const g=game(5,{setup:false});
+ g.eval('buyConcession('+g.state.concessionDeck[0].id+')');
  assert.equal(g.state.phase,'setupShips');
  assert.match(g.elements.app.innerHTML,/6t in the <b>North Atlantic<\/b>/);
 });
-test('Build 028 retains the progressive loan interface',()=>{
- assert.match(html,/Build 028/);
+test('Build 029 retains the progressive loan interface',()=>{
+ assert.match(html,/Build 029/);
  assert.match(html,/Bank of Peru · Loans/);
- assert.match(html,/\$9, then \$8, then \$7/);
+ assert.match(html,/\$9 for the first outstanding note, then \$8, \$7/);
  const g=game(5);
  assert.match(g.elements.app.innerHTML,/Bank of Peru · Loans/);
  assert.match(g.elements.app.innerHTML,/Borrow \$10 · receive \$9/);
@@ -407,38 +409,14 @@ test('a European sale marks the owning merchant as having revenue',()=>{
  assert.equal(p.hasEuropeanSale,true);
 });
 
-test('fixed twelve extraction rounds, eighteen tonnes initially per player',()=>{
- const g=game(5,{setup:false}),s=g.state;
- assert.equal(g.eval('PRODUCTION_ROUNDS'),12);
- assert.equal(g.eval('INITIAL_RESERVE'),18);
- assert.equal(g.eval('DOCK_LIMIT'),2);
- assert.ok(s.players.every(p=>p.reserve===18&&p.extractedTotal===0&&p.discardedTotal===0));
- assert.match(html,/12 production rounds/);
-});
-test('extracting 2 moves two tonnes from reserves to dock',()=>{
- const g=game(5,{setup:false}),s=g.state;
- g.eval('chooseOpeningShip('+s.boats.find(b=>b.cap===3).id+')');
- g.eval('commitExtraction(2)');
- assert.equal(s.players[0].reserve,16);
- assert.equal(s.players[0].stock,2);
- assert.equal(s.players[0].extractedTotal,2);
- assert.equal(s.phase,'peru');
-});
-test('bot with full dock and no ships selects zero extraction',()=>{
- const g=game(5),s=g.state,p=s.players[1];
- s.boats.forEach(b=>{b.zone=2});
- p.stock=2;
- assert.equal(g.eval('botExtraction(1)'),0);
-});
-
 test('after Peru market only two tonnes remain and the excess is lost',()=>{
  const g=game(5),s=g.state,p=s.players[0];
- p.stock=5;p.extractedTotal+=3;p.reserve-=3;
+ p.stock=5;p.extractedTotal+=3;
  s.phase='marketResolve';s.market={asks:[],bids:[],sales:0,cursor:0,history:[]};
  g.eval('marketAll()');
  assert.equal(p.stock,2);
  assert.equal(p.discardedTotal,3);
- assert.equal(p.reserve,13);
+ assert.equal(p.extractedTotal,4);
 });
 test('two tonnes may be retained between rounds with no dock storage charge',()=>{
  const g=game(5),s=g.state,p=s.players[0];
@@ -447,20 +425,10 @@ test('two tonnes may be retained between rounds with no dock storage charge',()=
  g.eval('marketAll()');
  assert.equal(p.stock,2);assert.equal(p.discardedTotal,0);
 });
-test('extract two onto full dock and discard unsold surplus after trading',()=>{
- const g=game(5),s=g.state,p=s.players[0];p.stock=2;
- s.phase='extraction';s.extraction={round:s.round,botChoices:[null,0,0,0,0]};
- g.eval('commitExtraction(2)');
- assert.equal(p.stock,4);
- s.phase='marketResolve';s.market={asks:[],bids:[],sales:0,cursor:0,history:[]};
- g.eval('marketAll()');
- assert.equal(p.stock,2);
- assert.equal(p.discardedTotal,2);
-});
 test('round twelve ends extraction and closes the Peru market with two final moves',()=>{
  const g=game(5),s=g.state;
- s.round=12;s.phase='extraction';s.extraction={round:12,botChoices:[null,0,0,0,0]};
- g.eval('commitExtraction(0)');
+ s.round=12;
+ g.eval('automaticProduction()');
  s.phase='marketResolve';s.market={asks:[],bids:[],sales:0,cursor:0,history:[]};
  g.eval('marketAll()');
  assert.equal(s.exhausted,true);assert.equal(s.docksClosed,true);assert.equal(s.finalMoves,2);
@@ -474,111 +442,133 @@ test('cargo loaded at Peru in round twelve reaches final European market',()=>{
  s.phase='sail';g.eval('sail()');
  assert.equal(b.zone,2);assert.equal(s.round,14);assert.equal(s.finalSalePending,true);
 });
-test('the production phase is no longer automatic',()=>{
- const g=game(5,{setup:false}),s=g.state;
- g.eval('chooseOpeningShip('+s.boats.find(b=>b.cap===3).id+')');
- assert.equal(s.phase,'extraction');assert.equal(s.lastProduction,null);
-});
-test('secret production reveal is bounded and reserves are never negative',()=>{
- const g=game(5),s=g.state,p=s.players[0];
- p.reserve=1;p.extractedTotal=17;
- s.phase='extraction';s.extraction={round:2,botChoices:[null,0,0,0,0]};
- g.eval('commitExtraction(2)');
- assert.equal(s.phase,'extraction');assert.equal(p.reserve,1);
- g.eval('commitExtraction(1)');
- assert.equal(s.phase,'peru');assert.equal(p.reserve,0);
-});
-test('all five reserve piles total ninety tonnes initially',()=>{
- const g=game(5,{setup:false});
- assert.equal(g.state.players.reduce((n,p)=>n+p.reserve,0),90);
-});
-test('source rules show actual closed-hand supply constraints',()=>{
- assert.match(html,/Closed-hand extraction/);
- assert.match(html,/18-tonne Peruvian guano concession/);
- assert.match(html,/Round <strong>12<\/strong> is the final extraction/);
- assert.match(html,/only <strong>2 tonnes<\/strong> on their dock/);
-});
 
-test('no concession cards, deck, purchase phase or mandatory replacement exists',()=>{
+test('Build 029 restores mandatory opening concession purchase before ship setup',()=>{
  const g=game(5,{setup:false}),s=g.state;
+ assert.equal(s.phase,'setupConcessions');
+ assert.ok(s.players.every(p=>p.concessions.length===0&&p.cash===30));
+ assert.equal(s.concessionDeck.length,18);assert.equal(s.removedConcessions.length,3);
+ assert.match(g.elements.app.innerHTML,/must buy one concession/);
+ g.eval('chooseOpeningShip('+s.boats[0].id+')');
+ assert.equal(s.phase,'setupConcessions');
+ const c=s.concessionDeck[0];
+ g.eval('buyConcession('+c.id+')');
  assert.equal(s.phase,'setupShips');
- assert.equal(Object.hasOwn(s,'concessionDeck'),false);
- assert.equal(Object.hasOwn(s,'removedConcessions'),false);
- assert.ok(s.players.every(p=>!Object.hasOwn(p,'concessions')));
- assert.doesNotMatch(g.elements.app.innerHTML,/Purchase for \$/);
- assert.doesNotMatch(g.elements.app.innerHTML,/Concession Office/);
- assert.doesNotMatch(html,/function purchaseConcession\(/);
- assert.doesNotMatch(html,/function mustReplaceConcession\(/);
+ assert.equal(s.players[0].cash,30-c.qty);
+ assert.ok(s.players.every(p=>p.concessions.length===1));
 });
-test('starting cash is exactly thirty dollars and players have no concession fee',()=>{
- const g=game(5,{setup:false});
- assert.ok(g.state.players.every(p=>p.cash===30&&p.reserve===18));
- assert.match(html,/begins with <strong>\$30<\/strong>/);
-});
-test('opening flow chooses ship directly and begins secret extraction',()=>{
- const g=game(5,{setup:false}),s=g.state;
- const b=s.boats.find(b=>b.cap===3);
- assert.equal(s.phase,'setupShips');
- g.eval('chooseOpeningShip('+b.id+')');
- assert.equal(s.phase,'extraction');
- assert.equal(s.players[0].cash,30);
- assert.equal(s.players[0].reserve,18);
- assert.equal(s.lastProduction,null);
- assert.match(g.elements.app.innerHTML,/Reveal closed hand: 0 tonnes/);
-});
-test('zero extraction keeps guano underground while twelve-round term advances',()=>{
- const g=game(5,{setup:false}),s=g.state;
- g.eval('chooseOpeningShip('+s.boats.find(b=>b.cap===3).id+')');
- g.eval('commitExtraction(0)');
- assert.equal(s.players[0].reserve,18);
- assert.equal(s.lastProduction.byPlayer[0],0);
- assert.equal(s.phase,'peru');
-});
-test('secret extraction cannot exceed two tonnes or remaining reserves',()=>{
- const g=game(5,{setup:false}),s=g.state,p=s.players[0];
- g.eval('chooseOpeningShip('+s.boats.find(b=>b.cap===3).id+')');
- g.eval('commitExtraction(3)');
- assert.equal(s.phase,'extraction');
- assert.equal(p.reserve,18);
- p.reserve=1;p.extractedTotal=17;
- g.eval('commitExtraction(2)');
- assert.equal(s.phase,'extraction');
- g.eval('commitExtraction(1)');
- assert.equal(s.phase,'peru');
- assert.equal(p.reserve,0);
-});
-test('no extraction is possible after the twelfth production round',()=>{
+test('opening concessions each produce one tonne automatically in round one',()=>{
  const g=game(5),s=g.state;
- s.round=13;
- assert.equal(g.eval('extractionMax(0)'),0);
+ assert.equal(s.phase,'peru');
+ assert.deepEqual(s.lastProduction.byPlayer,[1,1,1,1,1]);
+ s.players.forEach(p=>{
+  assert.equal(p.stock,1);
+  assert.equal(p.extractedTotal,1);
+  assert.equal(p.concessions[0].remaining,p.concessions[0].qty-1);
+ });
 });
-test('concession term no longer depends on reserve exhaustion or cards',()=>{
+test('all 21 concession cards have 3 to 6 one-tonne producing rounds',()=>{
+ const g=game(5,{setup:false}),s=g.state;
+ const all=[...s.concessionDeck,...s.removedConcessions];
+ assert.equal(all.length,21);
+ assert.deepEqual([...new Set(all.map(c=>c.qty))].sort(),[3,4,5,6]);
+ assert.ok(all.every(c=>c.fee===c.qty));
+});
+test('concessions have no special final round production change',()=>{
+ const g=game(5),s=g.state,c=s.players[0].concessions[0];
+ c.remaining=1;const stock=s.players[0].stock;
+ g.eval('automaticProduction()');
+ assert.equal(s.players[0].stock,stock+1);
+ assert.equal(c.remaining,0);
+ assert.match(g.elements.app.innerHTML,/concession-card turned/);
+});
+test('all active concessions produce simultaneously, no cap',()=>{
+ const g=game(5),s=g.state,p=s.players[0];
+ s.phase='concessionMarket';s.purchaseCursor=0;s.firstPlayer=0;p.cash=200;
+ const ids=s.concessionDeck.slice(0,5).map(c=>c.id);
+ ids.forEach(id=>g.eval('buyConcession('+id+')'));
+ assert.equal(p.concessions.length,6);
+ const before=p.stock;
+ g.eval('automaticProduction()');
+ assert.equal(p.stock,before+6);
+ assert.equal(s.lastProduction.byPlayer[0],6);
+});
+test('concessions bought after Peru market begin producing next round',()=>{
+ const g=game(5),s=g.state,p=s.players[0];
+ s.phase='concessionMarket';s.purchaseCursor=0;s.firstPlayer=0;
+ const card=s.concessionDeck[0],old=p.stock;
+ g.eval('buyConcession('+card.id+')');
+ assert.equal(p.stock,old);
+ assert.equal(p.concessions.at(-1).remaining,card.qty);
+ g.eval('automaticProduction()');
+ assert.equal(p.stock,old+2);
+ assert.equal(p.concessions.at(-1).remaining,card.qty-1);
+});
+test('there is no ownership limit, and buying additional cards is optional',()=>{
+ const g=game(5),s=g.state,p=s.players[0];
+ s.phase='concessionMarket';s.purchaseCursor=0;s.firstPlayer=0;p.cash=300;
+ const available=s.concessionDeck.map(c=>c.id);
+ available.forEach(id=>g.eval('buyConcession('+id+')'));
+ assert.equal(p.concessions.length,1+available.length);
+ assert.equal(s.concessionDeck.length,0);
+ g.eval('finishConcessionPurchases()');
+ assert.notEqual(s.phase,'concessionMarket');
+});
+test('no forced concession replacement after depletion',()=>{
  const g=game(5),s=g.state;
- s.players.forEach(p=>{p.reserve=0;p.extractedTotal=18});
- s.round=5;s.phase='extraction';s.extraction={round:5,botChoices:[null,0,0,0,0]};
- assert.equal(g.eval('extractionMax(0)'),0);
- g.eval('commitExtraction(0)');
- assert.equal(s.exhausted,false);
+ s.players[0].concessions.forEach(c=>c.remaining=0);
+ s.phase='concessionMarket';s.purchaseCursor=0;s.firstPlayer=0;
+ g.eval('finishConcessionPurchases()');
+ assert.notEqual(s.phase,'concessionMarket');
 });
-test('production is independent of buying new concessions or spending cash',()=>{
- const g=game(5),s=g.state,p=s.players[0];p.cash=0;
- s.phase='extraction';s.extraction={round:2,botChoices:[null,0,0,0,0]};
- g.eval('commitExtraction(2)');
- assert.equal(p.reserve,14);
+test('an empty dock may become full but overflow is discarded only after Peru trade',()=>{
+ const g=game(5),s=g.state,p=s.players[0];
+ p.concessions.push({id:60,qty:4,remaining:4,fee:4},{id:61,qty:4,remaining:4,fee:4});
+ p.stock=1;g.eval('automaticProduction()');
  assert.equal(p.stock,4);
- assert.equal(p.cash,0);
+ s.phase='marketResolve';s.market={asks:[],bids:[],sales:0,cursor:0,history:[]};
+ g.eval('marketAll()');
+ assert.equal(p.stock,2);
+ assert.equal(p.discardedTotal,2);
 });
-test('one private 18-tonne concession replaces three separate screens',()=>{
- const g=game(5),app=g.elements.app.innerHTML;
- assert.match(app,/Your Peruvian concession · Private reserves/);
- assert.doesNotMatch(app,/Area A/);
- assert.doesNotMatch(app,/Area B/);
- assert.doesNotMatch(app,/Area C/);
-});
-test('closing dock phase transitions straight to Europe, not licence shopping',()=>{
+test('first market automatically transitions to concession office, not extraction',()=>{
  const g=game(5),s=g.state;
  s.phase='marketResolve';s.market={asks:[],bids:[],sales:0,cursor:0,history:[]};
  g.eval('marketAll()');
- assert.ok(!['concessionMarket','setupConcessions'].includes(s.phase));
- assert.equal(s.round,1);
+ assert.equal(s.phase,'concessionMarket');
+});
+test('no secret production or closed-hand production choice exists',()=>{
+ const g=game(5),s=g.state;
+ assert.equal(s.phase,'peru');
+ assert.doesNotMatch(html,/function commitExtraction\(/);
+ assert.doesNotMatch(html,/function botExtraction\(/);
+ assert.doesNotMatch(g.elements.app.innerHTML,/Reveal closed hand/);
+ assert.match(g.elements.app.innerHTML,/Automatic production/);
+});
+test('production ends after round twelve regardless of active concessions',()=>{
+ const g=game(5),s=g.state;
+ s.round=12;s.phase='marketResolve';s.market={asks:[],bids:[],sales:0,cursor:0,history:[]};
+ s.players[0].concessions[0].remaining=5;
+ g.eval('marketAll()');
+ assert.equal(s.docksClosed,true);assert.equal(s.exhausted,true);
+ assert.equal(s.finalMoves,2);
+});
+test('concession purchases are forbidden once round twelve ends',()=>{
+ const g=game(5),s=g.state;
+ s.round=12;s.exhausted=true;s.phase='concessionMarket';s.purchaseCursor=0;s.firstPlayer=0;
+ const count=s.players[0].concessions.length,id=s.concessionDeck[0].id;
+ g.eval('buyConcession('+id+')');
+ assert.equal(s.players[0].concessions.length,count);
+});
+test('all purchases pay listed fee and leave no additional bank loans',()=>{
+ const g=game(5),s=g.state,p=s.players[0];
+ s.phase='concessionMarket';s.purchaseCursor=0;s.firstPlayer=0;p.cash=0;
+ const id=s.concessionDeck[0].id;
+ g.eval('buyConcession('+id+')');
+ assert.equal(p.concessions.length,1);
+ assert.equal(p.loans,0);
+ g.eval('takeLoan(0)');
+ g.eval('buyConcession('+id+')');
+ assert.equal(p.concessions.length,2);
+ assert.equal(p.loans,1);
 });
