@@ -84,16 +84,18 @@ test('all players get one free ship and retain one free pawn',()=>{
  g.state.players.forEach((p,i)=>{assert.equal(g.state.boats.filter(b=>b.owner===i).length,1);assert.equal(g.eval('freePawns('+i+')'),1)});
 });
 
-test('charter auction remains one sealed bid per player for all available ships',()=>{
+test('charter auction supports a separate sealed bid for each free pawn',()=>{
  const g=game(3,{auction:true});
  assert.equal(g.state.phase,'charter');
- assert.match(g.elements.app.innerHTML,/One closed-hand bid/);
- botBidsZero(g);g.eval('charterBid(0)');
- assert.equal(g.state.auction.bids.length,3);assert.equal(g.state.phase,'charterReveal');
+ assert.match(g.elements.app.innerHTML,/One bid per free pawn/);
+ assert.match(g.elements.app.innerHTML,/charterOffer0/);
+ assert.match(g.elements.app.innerHTML,/charterOffer1/);
+ g.eval('botCharterBids=(i,ships)=>[0,0]');g.eval('charterBid(0,0)');
+ assert.equal(g.state.auction.bids.length,6);assert.equal(g.state.phase,'charterReveal');
 });
 
 test('highest charter bidder selects first; each winning bidder pays own bid',()=>{
- const g=game(3,{auction:true});g.eval('botCharterBid=(i)=>i===1?8:2');
+ const g=game(3,{auction:true});g.eval('botCharterBids=(i)=>[i===1?8:2,-1]');
  g.state.players[0].cash=20; // Finance an auction bid independently of setup concession choice.
  const before=g.state.players.map(p=>p.cash);
  g.eval('charterBid(6)');
@@ -108,7 +110,7 @@ test('highest charter bidder selects first; each winning bidder pays own bid',()
 });
 
 test('charter ties use rotating first player, zero bid beats pass',()=>{
- const g=game(3,{auction:true});botBidsZero(g);g.state.firstPlayer=2;
+ const g=game(3,{auction:true});g.eval('botCharterBids=()=>[0,-1]');g.state.firstPlayer=2;
  g.eval('charterBid(0)');
  assert.deepEqual(g.state.auction.ranked.map(x=>x.i),[2,0,1]);
 });
@@ -118,11 +120,11 @@ test('a player with both shipping pawns in use is excluded from charter bids',()
  g.state.boats[0].owner=0;g.state.boats[0].pawn=0;
  g.state.boats[1].owner=0;g.state.boats[1].pawn=1;
  g.eval('charterBid(5)');
- assert.equal(g.state.auction.bids.find(x=>x.i===0).bid,-1);
+ assert.equal(g.state.auction.bids.filter(x=>x.i===0).length,0);
 });
 
 test('charter pass never incurs a fee',()=>{
- const g=game(3,{auction:true});g.eval('botCharterBid=()=>-1');
+ const g=game(3,{auction:true});g.eval('botCharterBids=()=>[-1,-1]');
  const cash=g.state.players.map(p=>p.cash);
  processAuction(g,-1);
  assert.deepEqual(g.state.players.map(p=>p.cash),cash);
@@ -248,8 +250,8 @@ test('opening setup legend identifies North Atlantic start for six-tonne ships',
  assert.equal(g.state.phase,'setupShips');
  assert.match(g.elements.app.innerHTML,/6t in the <b>North Atlantic<\/b>/);
 });
-test('Build 029 retains the progressive loan interface',()=>{
- assert.match(html,/Build 029/);
+test('Build 030 retains the progressive loan interface',()=>{
+ assert.match(html,/Build 030/);
  assert.match(html,/Bank of Peru · Loans/);
  assert.match(html,/\$9 for the first outstanding note, then \$8, \$7/);
  const g=game(5);
@@ -443,7 +445,7 @@ test('cargo loaded at Peru in round twelve reaches final European market',()=>{
  assert.equal(b.zone,2);assert.equal(s.round,14);assert.equal(s.finalSalePending,true);
 });
 
-test('Build 029 restores mandatory opening concession purchase before ship setup',()=>{
+test('Build 030 restores mandatory opening concession purchase before ship setup',()=>{
  const g=game(5,{setup:false}),s=g.state;
  assert.equal(s.phase,'setupConcessions');
  assert.ok(s.players.every(p=>p.concessions.length===0&&p.cash===30));
@@ -571,4 +573,180 @@ test('all purchases pay listed fee and leave no additional bank loans',()=>{
  g.eval('buyConcession('+id+')');
  assert.equal(p.concessions.length,2);
  assert.equal(p.loans,1);
+});
+
+
+test('six-tonne ship continues buying at $8 from a second seller after first has one tonne',()=>{
+ const g=game(5),s=g.state;
+ const b=s.boats.find(b=>b.cap===6);
+ b.owner=0;b.pawn=0;b.zone=0;b.cargo=0;
+ s.players[0].cash=60;s.players[1].stock=1;s.players[2].stock=5;
+ s.market={asks:[{i:1,price:8,left:1},{i:2,price:8,left:5}],
+   bids:[{i:0,id:b.id,price:8}],cursor:0,sales:0,history:[]};
+ s.phase='marketResolve';
+ g.eval('marketStep()');
+ assert.equal(b.cargo,1);assert.equal(s.market.cursor,0);
+ assert.equal(s.market.asks[0].left,0);assert.equal(s.market.asks[1].left,5);
+ g.eval('marketStep()');
+ assert.equal(b.cargo,6);assert.equal(s.players[0].cash,12);
+ assert.equal(s.players[2].stock,0);assert.equal(s.phase,'concessionMarket');
+});
+test('ship crosses multiple distinct sellers until its hold fills, at same bid',()=>{
+ const g=game(5),s=g.state;
+ const b=s.boats.find(b=>b.cap===6);b.owner=0;b.pawn=0;b.zone=0;b.cargo=0;
+ s.players[0].cash=100;
+ for(let i=1;i<5;i++)s.players[i].stock=2;
+ s.market={asks:[1,2,3,4].map(i=>({i,price:5+i,left:2})),
+  bids:[{i:0,id:b.id,price:10}],cursor:0,sales:0,history:[]};s.phase='marketResolve';
+ g.eval('marketAll()');
+ assert.equal(b.cargo,6);
+ assert.equal(s.players[0].cash,40);
+ assert.equal(s.players[1].stock,0);assert.equal(s.players[2].stock,0);
+ assert.equal(s.players[3].stock,0);assert.equal(s.players[4].stock,2);
+});
+test('ship skips a seller asking above bid without exhausting other qualifying offers',()=>{
+ const g=game(5),s=g.state,b=s.boats.find(x=>x.cap===6);
+ b.owner=0;b.zone=0;b.cargo=0;s.players[0].cash=60;s.players[1].stock=2;s.players[2].stock=3;
+ s.market={asks:[{i:1,price:10,left:2},{i:2,price:6,left:3}],
+  bids:[{i:0,id:b.id,price:8}],cursor:0,sales:0,history:[]};s.phase='marketResolve';
+ g.eval('marketAll()');
+ assert.equal(b.cargo,3);assert.equal(s.players[0].cash,36);
+ assert.equal(s.players[1].stock,2);
+});
+test('human ship pauses at cash shortfall so human can borrow before next seller',()=>{
+ const g=game(5),s=g.state,b=s.boats.find(x=>x.cap===6);
+ b.owner=0;b.pawn=0;b.zone=0;b.cargo=0;
+ s.players[0].cash=8;s.players[1].stock=1;s.players[2].stock=1;
+ s.market={asks:[{i:1,price:6,left:1},{i:2,price:6,left:1}],
+  bids:[{i:0,id:b.id,price:8}],cursor:0,sales:0,history:[]};s.phase='marketResolve';
+ g.eval('marketStep()');
+ assert.equal(b.cargo,1);assert.equal(s.market.cursor,0);
+ g.eval('takeLoan(0)');
+ g.eval('marketAll()');
+ assert.equal(b.cargo,2);assert.equal(s.players[0].loans,1);
+});
+test('bot may borrow for a profitable second purchase at an eligible seller',()=>{
+ const g=game(5),s=g.state,b=s.boats.find(x=>x.cap===6);
+ b.owner=1;b.pawn=0;b.zone=0;b.cargo=0;
+ s.players[1].cash=8;s.players[0].stock=1;s.players[2].stock=1;
+ s.markets.forEach(m=>{m.price=22;m.fill=0});
+ s.market={asks:[{i:0,price:6,left:1},{i:2,price:6,left:1}],
+  bids:[{i:1,id:b.id,price:8}],cursor:0,sales:0,history:[]};s.phase='marketResolve';
+ g.eval('marketStep()');
+ assert.equal(b.cargo,1);assert.equal(s.market.cursor,0);
+ g.eval('marketAll()');
+ assert.equal(b.cargo,2);assert.equal(s.players[1].loans,1);
+});
+test('bot rejects extra cargo debt when potential European payout is too low',()=>{
+ const g=game(5),s=g.state,b=s.boats.find(x=>x.cap===6);
+ b.owner=1;b.pawn=0;b.zone=0;b.cargo=0;
+ s.players[1].cash=8;s.players[0].stock=1;s.players[2].stock=1;
+ s.markets.forEach(m=>{m.price=2;m.fill=0});
+ s.market={asks:[{i:0,price:6,left:1},{i:2,price:6,left:1}],
+  bids:[{i:1,id:b.id,price:8}],cursor:0,sales:0,history:[]};s.phase='marketResolve';
+ g.eval('marketAll()');
+ assert.equal(b.cargo,1);assert.equal(s.players[1].loans,0);
+});
+test('bot lowers asking price for tonnes likely discarded above two-tonne dock capacity',()=>{
+ const g=game(5),s=g.state,p=s.players[1];
+ p.cash=35;
+ const balanced={buyers:2,sellers:2,supply:8,capacity:8,pressure:0,
+  maxPurchasePrice:22,typicalBudget:22};
+ const glut={...balanced,capacity:2,pressure:0.2};
+ p.stock=4;
+ const safe=g.eval('botAsk(S.players[1],'+JSON.stringify(balanced)+')');
+ const risky=g.eval('botAsk(S.players[1],'+JSON.stringify(glut)+')');
+ assert.ok(risky<safe,'price should fall for guano likely thrown off the dock');
+});
+test('bot with only two tonnes of safe stock need not dump at the lowest price',()=>{
+ const g=game(5),s=g.state,p=s.players[1];p.cash=35;p.stock=2;
+ const market={buyers:2,sellers:2,supply:8,capacity:2,pressure:0.2,maxPurchasePrice:22,typicalBudget:22};
+ const safe=g.eval('botAsk(S.players[1],'+JSON.stringify(market)+')');
+ p.stock=5;
+ const risky=g.eval('botAsk(S.players[1],'+JSON.stringify({...market,supply:12})+')');
+ assert.ok(safe>risky);
+});
+test('two free pawn bids can each be zero and take two boats if unopposed',()=>{
+ const g=game(3,{auction:true}),s=g.state;
+ g.eval('botCharterBids=()=>[-1,-1]');
+ const cash=s.players[0].cash;
+ g.eval('charterBid(0,0)');
+ assert.equal(s.auction.ranked.filter(x=>x.i===0).length,2);
+ g.eval('nextCharter()');
+ while(s.phase==='charterPick'){
+  const id=s.auction.queue.find(id=>s.boats.find(b=>b.id===id).owner===null);
+  g.eval('chooseCharterShip('+id+')');
+ }
+ assert.equal(s.auction.picks.length,2);
+ assert.equal(s.players[0].cash,cash);
+ assert.equal(s.boats.filter(b=>b.owner===0).length,2);
+});
+test('two pawn bids are ranked independently and both paid when successful',()=>{
+ const g=game(3,{auction:true}),s=g.state;
+ g.eval('botCharterBids=()=>[-1,-1]');
+ s.players[0].cash=25;
+ g.eval('charterBid(5,3)');
+ assert.deepEqual(s.auction.ranked.map(x=>x.bid),[5,3]);
+ g.eval('nextCharter()');
+ while(s.phase==='charterPick'){
+  const id=s.auction.queue.find(id=>s.boats.find(b=>b.id===id).owner===null);
+  g.eval('chooseCharterShip('+id+')');
+ }
+ assert.equal(s.players[0].cash,17);
+ assert.equal(s.boats.filter(b=>b.owner===0).length,2);
+});
+test('each owner cannot bid more than its available cash across two pawns',()=>{
+ const g=game(3,{auction:true}),s=g.state;
+ s.players[0].cash=6;
+ g.eval('charterBid(5,5)');
+ assert.equal(s.phase,'charter');
+ assert.match(g.alerts.join(' '),/combined pawn bids/);
+});
+test('two zero bids split evenly at tie before a second pawn picks',()=>{
+ const g=game(3,{auction:true}),s=g.state;
+ g.eval('botCharterBids=()=>[0,0]');
+ s.firstPlayer=2;
+ g.eval('charterBid(0,0)');
+ assert.deepEqual(s.auction.ranked.map(x=>x.i),[2,0,1,2,0,1]);
+});
+test('an in-use pawn cannot bid for another ship',()=>{
+ const g=game(3,{auction:true}),s=g.state;
+ s.boats[0].owner=0;s.boats[0].pawn=0;
+ g.eval('charterBid(0,0)');
+ assert.equal(s.auction.bids.filter(x=>x.i===0).length,1);
+});
+test('no player pays a bid that fails to win a ship',()=>{
+ const g=game(3,{auction:true}),s=g.state;
+ g.eval('botCharterBids=()=>[8,6]');
+ s.players[0].cash=10;const before=s.players[0].cash;
+ g.eval('charterBid(0,0)');
+ g.eval('nextCharter()');
+ while(s.phase==='charterPick'){
+  if(s.auction.ranked[s.auction.cursor].i===0){
+   const id=s.auction.queue.find(id=>s.boats.find(b=>b.id===id).owner===null);
+   g.eval('chooseCharterShip('+id+')');
+  }else break;
+ }
+ assert.equal(s.players[0].cash,before);
+});
+
+test('cash-poor human with another eligible seller gets inline Bank of Peru borrowing',()=>{
+ const g=game(5),s=g.state,b=s.boats.find(x=>x.cap===6);
+ b.owner=0;b.pawn=0;b.zone=0;b.cargo=1;
+ s.players[0].cash=2;s.players[1].stock=3;
+ s.market={asks:[{i:1,price:7,left:3}],bids:[{i:0,id:b.id,price:8}],cursor:0,sales:0,history:[]};
+ s.phase='marketResolve';g.eval('render()');
+ assert.match(g.elements.app.innerHTML,/Your ship can continue buying/);
+ assert.match(g.elements.app.innerHTML,/Borrow \$10 · receive/);
+ g.eval('takeLoan(0)');
+ g.eval('marketAll()');
+ assert.equal(b.cargo,2);
+});
+test('human is not prompted to borrow for a ship with no more qualifying sellers',()=>{
+ const g=game(5),s=g.state,b=s.boats.find(x=>x.cap===6);
+ b.owner=0;b.pawn=0;b.zone=0;b.cargo=0;
+ s.players[0].cash=1;
+ s.market={asks:[{i:1,price:12,left:4}],bids:[{i:0,id:b.id,price:8}],cursor:0,sales:0,history:[]};
+ s.phase='marketResolve';g.eval('render()');
+ assert.doesNotMatch(g.elements.app.innerHTML,/Your ship can continue buying/);
 });

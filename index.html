@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Concessions: The Guano Age — v0.7.0</title>
+<title>Concessions: The Guano Age — v0.7.1</title>
 <style>
 body{font:15px Georgia,serif;background:#eee4ce;color:#32291e;max-width:1150px;margin:auto;padding:22px}
 h1,h2{color:#583b22}button,select,input{font:inherit;padding:7px;margin:3px;border:1px solid #947b58;border-radius:4px;background:#fffaf0}
@@ -62,7 +62,7 @@ small{color:#685b49}.ship{display:inline-block;padding:5px;background:#e8dcc4;ma
 @media(max-width:600px){.opening-fleet{grid-template-columns:repeat(2,minmax(0,1fr))}.opening-vessel{padding:7px}.opening-vessel button{font-size:13px}}
 </style>
 <h1>Concessions <small>— The Guano Age</small></h1>
-<p><strong>Version 0.7.0 · Build 029</strong> · 1 human vs 2–4 bots · five-player default · $30 starting cash · public concession cards · automatic 1t per active card · 12 rounds · 2t dock limit.</p>
+<p><strong>Version 0.7.1 · Build 030</strong> · 1 human vs 2–4 bots · five-player default · $30 starting cash · public concession cards · automatic 1t per active card · 12 rounds · 2t dock limit.</p>
 <section><label>Players <select id="count"><option>3</option><option>4</option><option selected>5</option></select></label><button onclick="start()">New game</button><button type="button" id="rulesButton" onclick="document.getElementById('rulesDialog').showModal()" aria-haspopup="dialog" aria-controls="rulesDialog">📜 Rules</button><span id="status"></span></section>
 
 <dialog id="rulesDialog" aria-labelledby="rulesTitle">
@@ -90,9 +90,9 @@ small{color:#685b49}.ship{display:inline-block;padding:5px;background:#e8dcc4;ma
   </div>
   <div class="rules-section"><h3>2. Peru market and dock limit</h3>
    <ul>
-    <li>Merchants with dock stock announce a minimum asking price (<strong>Precio</strong>); buyers with chartered ships at Peru submit their offers (<strong>Oferta</strong>). Highest buyer offers resolve against the cheapest qualifying sellers.</li>
-    <li>Ships purchase only what fits their holds and the owner's cash. The seller receives the buyer's <strong>full offered price</strong>; this market rule remains unchanged for the prototype.</li>
-    <li><strong>After all purchases finish, each merchant may retain at most 2 tonnes on the dock.</strong> Any unsold excess is immediately and permanently discarded. It is legal to produce more than 2 tonnes before the market, but any excess must sell that round or be lost.</li>
+    <li>Merchants with dock stock announce a minimum asking price (<strong>Precio</strong>); buyers with chartered ships at Peru submit their offers (<strong>Oferta</strong>). Highest buyer offers resolve against the cheapest qualifying sellers. A ship continues purchasing from additional qualifying sellers at its same bid until its hold is full, the market has no matching offers, or it cannot finance another tonne.</li>
+    <li>Ships purchase only what fits their holds and the owner's cash. The seller receives the buyer's <strong>full offered price</strong>. A buyer's ship may make several purchases from different sellers. Bots can borrow if financing an extra tonne is worthwhile; the human may borrow using the Bank of Peru controls before the next purchase resolves.</li>
+    <li><strong>After all purchases finish, each merchant may retain at most 2 tonnes on the dock.</strong> Any unsold excess is immediately and permanently discarded. Bots consider this risk when setting their asking prices: guano likely to be discarded motivates more competitive offers.</li>
    </ul>
   </div>
   <div class="rules-section"><h3>3. Buy more concessions</h3>
@@ -105,7 +105,7 @@ small{color:#685b49}.ship{display:inline-block;padding:5px;background:#e8dcc4;ma
    <p>Loaded ships at Europe commit or bluff using face-down markers. A bluff-only ship can retain its cargo. Each port clears all committed cargo at one price, reduced by $1 per 2t unloaded, with partial levels carrying over. European demand raises prices by $1 per round up to $25.</p>
   </div>
   <div class="rules-section"><h3>5. Charter auctions and movement</h3>
-   <p>Available ships at Europe are chartered with a simultaneous secret bid for pick order. Winning merchants pay their own bids. A player may operate two charter pawns. Ships move at each round's end Europe → South Atlantic → Peru → North Atlantic → Europe, and only trade on rounds following their arrival.</p>
+   <p>Available ships at Europe are chartered with simultaneous hidden bids, <strong>one bid for each free pawn</strong>. A merchant with two free pawns may bid twice and win two ships. <strong>$0 is a valid bid</strong> that can win an otherwise unclaimed ship; enter -1 to pass a pawn. Bids rank from highest to lowest; equal bids prioritize first pawn bids ahead of second pawn bids, then rotating First Player order. A merchant must have cash to cover their combined bids, but only pays bids that win ships. A player may operate two charter pawns. Ships move at each round's end Europe → South Atlantic → Peru → North Atlantic → Europe, and only trade on rounds following their arrival.</p>
   </div>
   <div class="rules-section"><h3>Fixed end of the Guano Age</h3>
    <p><strong>Round 12</strong> is the final round of concession production and Peru trading. The docks then close. Two final ship movements and European sale windows allow cargo to finish its voyage. The last sale is in round 14; the merchant with the most cash minus debt wins. Unsold dock guano has no final value.</p>
@@ -401,38 +401,66 @@ function beginCharter(after){
 }
 
 function botCharterBid(i,ships){
- if(freePawns(i)<=0)return -1;
+ if(freePawns(i)<=0||!ships.length)return -1;
  const largest=ships.reduce((best,ship)=>ship.cap>best.cap?ship:best);
  const p=S.players[i],best=Math.max(...S.markets.map(m=>Math.max(1,m.price-Math.floor((m.fill+largest.cap)/2))));
  const possibleProfit=Math.max(0,(best-5)*largest.cap);
- // Do not borrow for a speculative second ship before the first European sale.
  if(p.hasEuropeanSale&&p.cash<16&&(p.loans||0)<5)botFinance(i,16,5,2);
  const available=Math.max(0,p.cash-9);
  let bid=Math.min(available,Math.floor(possibleProfit*.26)+Math.floor(Math.random()*4));
  if(p.cash<8)bid=0;
  return Math.max(0,Math.floor(bid));
 }
+function botCharterBids(i,ships){
+ const slots=Math.min(freePawns(i),ships.length);
+ if(!slots)return [];
+ const first=botCharterBid(i,ships);
+ if(first<0)return Array(slots).fill(-1);
+ const bids=[first],p=S.players[i];
+ if(slots>1){
+  const spare=Math.max(0,p.cash-first-12);
+  // A second free pawn can bid on a second ship. Usually it bids $0 for
+  // an unclaimed boat; a cash-rich merchant may bid to secure the second pick.
+  const second=p.cash>=35&&S.round<=8?Math.min(spare,Math.floor(Math.random()*4)):0;
+  bids.push(second);
+ }
+ return bids;
+}
 
-function charterBid(amount){
+function charterBid(amount,second=-1){
  if(S.phase!=='charter'||!S.auction)return;
- const a=S.auction;
- const mine=freePawns(0)>0;
- if(!Number.isInteger(amount)||(amount<0&&amount!==-1)){alert('Enter a whole dollar bid or pass.');return}
- const offer=mine?amount:-1;
- if(offer>S.players[0].cash){alert('You cannot bid more cash than you have.');return}
+ const a=S.auction,free=freePawns(0),values=free>=2?[amount,second]:free===1?[amount]:[];
+ if(values.some(x=>!Number.isInteger(x)||x< -1)){
+  alert('Each bid must be whole dollars: -1 to pass, or $0 and above to bid.');return;
+ }
+ if(values.filter(x=>x>=0).reduce((n,x)=>n+x,0)>S.players[0].cash){
+  alert('Your combined pawn bids cannot exceed your available cash.');return;
+ }
  const ships=a.queue.map(id=>S.boats.find(b=>b.id===id));
- const bids=clockwise().map(i=>({i,bid:i===0?offer:botCharterBid(i,ships)}));
- a.bids=bids;a.ranked=bids.filter(x=>x.bid>=0).sort((x,y)=>y.bid-x.bid||priority(x.i)-priority(y.i));
+ const bids=clockwise().flatMap(i=>{
+  const slots=Math.min(freePawns(i),ships.length);
+  const offers=i===0?values:botCharterBids(i,ships);
+  return Array.from({length:slots},(_,slot)=>({i,slot,bid:offers[slot]??-1}));
+ });
+ a.bids=bids;
+ a.ranked=bids.filter(x=>x.bid>=0).sort((x,y)=>y.bid-x.bid||x.slot-y.slot||priority(x.i)-priority(y.i));
  a.cursor=0;a.picks=[];
- note('Charter bids revealed: '+bids.map(x=>S.players[x.i].name+' '+(x.bid<0?'passes':'$'+x.bid)).join('; ')+'. Ship selection follows highest bid first.');
+ note('Charter bids revealed: '+bids.map(x=>S.players[x.i].name+' pawn '+(x.slot+1)+' '+(x.bid<0?'passes':'$'+x.bid)).join('; ')+'. Pick highest bid first.');
  S.phase='charterReveal';render();
 }
 
 function charterHuman(){
-const box=document.getElementById('charterOffer'),raw=box?Number(box.value):0;
-if(!Number.isFinite(raw)||raw<0||!Number.isInteger(raw)){alert('Enter a whole dollar bid of zero or more.');return}
-charterBid(raw);
+ const free=freePawns(0);
+ const values=Array.from({length:free},(_,slot)=>{
+  const el=document.getElementById('charterOffer'+slot);
+  return el?Number(el.value):-1;
+ });
+ if(values.some(v=>!Number.isInteger(v)||v< -1)){
+  alert('Enter -1 to pass a pawn, or a whole-dollar bid of $0 or more.');return;
+ }
+ charterBid(values[0]??-1,values[1]??-1);
 }
+
 function nextCharter(){
  if(S.phase!=='charterReveal'||!S.auction)return;
  S.phase='charterPick';
@@ -482,34 +510,41 @@ function finishCharterAuction(){
 }
 
 function charterHTML(){
- const a=S.auction;
- const available=a.queue.map(id=>S.boats.find(b=>b.id===id)).filter(b=>b&&b.owner===null);
+ const a=S.auction,available=a.queue.map(id=>S.boats.find(b=>b.id===id)).filter(b=>b&&b.owner===null);
  const shipCards=action=>'<div class="opening-fleet">'+available.map(b=>'<div class="opening-vessel">'+shipIllustration(b)+(action?'<button onclick="chooseCharterShip('+b.id+')">Charter '+b.cap+'t ship</button>':'')+'</div>').join('')+'</div>';
  const pawnCounts=S.players.map((p,i)=>p.name+': '+freePawns(i)).join(' · ');
  if(S.phase==='charter'){
-  return '<section class="charterbox"><h2>Charter auction · One closed-hand bid</h2><p>'+available.length+' ships available. Every house with a free pawn bids once for the <b>right to choose a ship</b>. Highest bid picks first, second-highest picks second, and so on. Each successful charterer pays their own bid. Ties follow First Player order.</p>'+
-  shipCards(false)+'<p><small>Free shipping pawns: '+pawnCounts+'</small></p>'+
-  (freePawns(0)>0?'<label>Your single bid $<input type="number" id="charterOffer" min="0" max="'+S.players[0].cash+'" step="1" value="0"></label><button onclick="charterHuman()">Reveal all hands</button><button onclick="charterBid(-1)">Pass</button>':
-  '<p>You have no free shipping pawns. You cannot bid this round.</p><button onclick="charterBid(-1)">Reveal all hands</button>')+
-  '<p><small>$0 is a valid bid. Passing means you do not receive a ship; a house can hire at most one ship in this auction.</small></p></section>';
+  const free=freePawns(0),inputs=Array.from({length:free},(_,slot)=>
+   '<label>Free pawn '+(slot+1)+' bid $<input type="number" id="charterOffer'+slot+'" min="-1" max="'+S.players[0].cash+'" step="1" value="0"></label>').join('');
+  return '<section class="charterbox"><h2>Charter auction · One bid per free pawn</h2><p>'+
+   available.length+' ships available. Each available charter pawn may place its own sealed bid. Highest bids pick first. At equal prices, each house’s first bid precedes its second bid; ties then follow First Player order. Winners pay only for ships received.</p>'+
+   shipCards(false)+'<p><small>Free shipping pawns: '+pawnCounts+'</small></p>'+
+   (free?inputs+'<p><small>Bid <b>$0</b> to take a ship after higher bids, if one remains. Enter <b>-1</b> to pass that pawn. Combined bids cannot exceed cash.</small></p>'+
+    '<button onclick="charterHuman()">Reveal all pawn bids</button><button onclick="charterBid(-1,-1)">Pass all</button>':
+    '<p>You have no free shipping pawns.</p><button onclick="charterBid(-1,-1)">Reveal all bids</button>')+
+   '</section>';
  }
- const ranking=a.ranked.map((x,j)=>'<div class="player" style="border-top:5px solid '+colors[x.i]+'"><b>'+(j+1)+'. '+S.players[x.i].name+'</b> · bid $'+x.bid+(j<a.cursor?' · Selected':j===a.cursor&&S.phase==='charterPick'?' · <b>Picking now</b>':'')+'</div>').join('');
- const passed=a.bids.filter(x=>x.bid<0).map(x=>S.players[x.i].name).join(', ');
+ const ranking=a.ranked.map((x,j)=>'<div class="player" style="border-top:5px solid '+colors[x.i]+'"><b>'+
+  (j+1)+'. '+S.players[x.i].name+' (bid '+(x.slot+1)+')</b> · $'+x.bid+
+  (j<a.cursor?' · Selected':j===a.cursor&&S.phase==='charterPick'?' · <b>Picking now</b>':'')+'</div>').join('');
+ const passed=a.bids.filter(x=>x.bid<0).map(x=>S.players[x.i].name+' bid '+(x.slot+1)).join(', ');
  if(S.phase==='charterReveal')
-  return '<section class="charterbox"><h2>All bids revealed</h2><p>Players choose ships in descending bid order. Ties are broken by First Player order. Only players who receive a ship pay their bid.</p>'+
-   '<div class="grid">'+ranking+'</div>'+(passed?'<p>Passed / no pawn: '+passed+'</p>':'')+
+  return '<section class="charterbox"><h2>All bids revealed</h2><p>Each free pawn bids independently. Ships are selected by descending bids; bid ties favour first bids before second bids, then First Player order. Only winning bids are paid.</p>'+
+   '<div class="grid">'+ranking+'</div>'+(passed?'<p>Passed: '+passed+'</p>':'')+
    '<button onclick="nextCharter()">Begin ship selection</button></section>';
  if(S.phase==='charterPick'){
   const picker=a.ranked[a.cursor];
   return '<section class="charterbox"><h2>Your turn to choose a ship</h2>'+
-   '<p>Your bid of <b>$'+picker.bid+'</b> gives you pick '+(a.cursor+1)+'. Choose one of the remaining ships; your $'+picker.bid+' is paid to the bank when you take it.</p>'+shipCards(true)+
+   '<p>Your <b>bid '+(picker.slot+1)+'</b> of <b>$'+picker.bid+'</b> gives you pick '+(a.cursor+1)+
+   '. Choose a remaining vessel; pay only when you receive it.</p>'+shipCards(true)+
    '<h3>Selection order</h3><div class="grid">'+ranking+'</div></section>';
  }
- const picks=a.picks.map((p,j)=>'<div class="player" style="border-top:5px solid '+colors[p.i]+'"><b>'+(j+1)+'. '+S.players[p.i].name+'</b> chooses Ship '+p.id+' ('+p.cap+'t) for <b>$'+p.bid+'</b></div>').join('');
- return '<section class="charterbox"><h2>Charter results</h2><p>All selections are complete for this auction. Each player could charter at most one ship.</p>'+
- (picks?'<div class="grid">'+picks+'</div>':'<p>No one bid. All ships remain available.</p>')+
- (available.length?'<p>'+available.length+' unclaimed ship(s) remain in Europe until the next charter auction.</p>':'')+
- '<button onclick="finishCharterAuction()">Continue game</button></section>';
+ const picks=a.picks.map((p,j)=>'<div class="player" style="border-top:5px solid '+colors[p.i]+'"><b>'+
+  (j+1)+'. '+S.players[p.i].name+'</b> chooses Ship '+p.id+' ('+p.cap+'t) for <b>$'+p.bid+'</b></div>').join('');
+ return '<section class="charterbox"><h2>Charter results</h2><p>A house may charter two ships if it had two free pawns and won both bids.</p>'+
+  (picks?'<div class="grid">'+picks+'</div>':'<p>No bids won; unclaimed ships remain in Europe.</p>')+
+  (available.length?'<p>'+available.length+' unclaimed ship(s) remain in Europe until the next charter auction.</p>':'')+
+  '<button onclick="finishCharterAuction()">Continue game</button></section>';
 }
 
 function ships(p,i){
@@ -564,10 +599,15 @@ function render(){
  else if(S.phase==='setupShips')out+=openingSetupHTML();
  out+=boardHTML();out+=portHTML();
  if(['charter','charterReveal','charterPick','charterResults'].includes(S.phase))out+=charterHTML();
- if(S.phase==='peru'){let c=marketConditions();out+='<section><h2>Peru Market</h2><p><b>On docks:</b> '+c.supply+' tonnes from '+c.sellers+' sellers · '+c.capacity+' tonnes of open capacity across '+c.buyers+' chartered ships.</p><p>Set selling minimum (Precio) and buying offer (Oferta). Highest buyer offers resolve against lowest asks. Buyers pay their own offer. If no chartered ships have reached Peru yet, dock stock remains for future rounds. <b>After the market, any dock stock above 2t is permanently discarded.</b></p><label>Precio <input id="ask" type="number" min="1" max="25" value="7"></label><label>Oferta <input id="bid" type="number" min="1" max="25" value="10"></label><button onclick="peru()">Reveal and clear market</button></section>';}
+ if(S.phase==='peru'){let c=marketConditions();out+='<section><h2>Peru Market</h2><p><b>On docks:</b> '+c.supply+' tonnes from '+c.sellers+' sellers · '+c.capacity+' tonnes of open capacity across '+c.buyers+' chartered ships. <b>Your unsold overflow risk:</b> '+Math.max(0,S.players[0].stock-DOCK_LIMIT)+'t.</p><p>Set selling minimum (Precio) and buying offer (Oferta). Highest buyer offers resolve against lowest asks. Buyers pay their own offer. Each ship continues buying from qualifying sellers at its offer price until full or unable to afford another tonne. Bot sellers account for the risk of dock overflow. <b>After the market, any dock stock above 2t is permanently discarded.</b></p><label>Precio <input id="ask" type="number" min="1" max="25" value="7"></label><label>Oferta <input id="bid" type="number" min="1" max="25" value="10"></label><button onclick="peru()">Reveal and clear market</button></section>';}
  if(S.phase==='marketResolve'){
   const m=S.market;
-  out+='<section><h2>Peru Market — Live Resolution</h2><p>Cheapest sellers on the left; highest buying offers first on the right. Buyers pay their full offer.</p><div class="grid"><div><h3>Islands · Precio</h3>'+m.asks.map(x=>'<div class="player" style="border-left:6px solid '+colors[x.i]+'"><b>'+S.players[x.i].name+'</b> · minimum $'+x.price+' / tonne<br>'+cubes(x.left)+' <b>'+x.left+' tonnes</b></div>').join('')+'</div><div><h3>Ships · Oferta</h3>'+m.bids.map((x,j)=>{const boat=S.boats.find(b=>b.id===x.id);return '<div class="player" style="border-left:6px solid '+colors[x.i]+';'+(j===m.cursor?'background:#f8e1a4':'')+'"><b>'+S.players[x.i].name+' Ship '+x.id+'</b> · offer $'+x.price+' / tonne<br>Loaded '+boat.cargo+'/'+boat.cap+' tonnes'+(j===m.cursor?' · <b>NEXT</b>':'')+'</div>'}).join('')+'</div></div><p><b>Next:</b> '+marketNextText()+'</p><button onclick="marketStep()">Resolve next offer</button><button onclick="marketAll()">Resolve all</button><h3>Transactions</h3>'+m.history.map(x=>'<p>'+x+'</p>').join('')+'</section>';
+  const activeBid=m.bids[m.cursor];
+  if(activeBid&&activeBid.i===0&&S.players[0].cash<activeBid.price&&
+    S.boats.some(b=>b.id===activeBid.id&&b.cargo<b.cap)&&m.asks.some(x=>x.left>0&&x.price<=activeBid.price)){
+   out+='<section class="turnbox"><b>Your ship can continue buying.</b> Next tonne costs $'+activeBid.price+' but cash is $'+S.players[0].cash+'. <button onclick="takeLoan(0)">Borrow $10 · receive $'+loanProceeds(S.players[0])+'</button> before resolving its next purchase.</section>';
+  }
+  out+='<section><h2>Peru Market — Live Resolution</h2><p>Cheapest sellers on the left; highest buying offers first on the right. Buyers pay their full offer. A ship can buy repeatedly from different sellers until it is full or unable to buy another tonne; borrowers may take a loan between purchases.</p><div class="grid"><div><h3>Islands · Precio</h3>'+m.asks.map(x=>'<div class="player" style="border-left:6px solid '+colors[x.i]+'"><b>'+S.players[x.i].name+'</b> · minimum $'+x.price+' / tonne<br>'+cubes(x.left)+' <b>'+x.left+' tonnes</b></div>').join('')+'</div><div><h3>Ships · Oferta</h3>'+m.bids.map((x,j)=>{const boat=S.boats.find(b=>b.id===x.id);return '<div class="player" style="border-left:6px solid '+colors[x.i]+';'+(j===m.cursor?'background:#f8e1a4':'')+'"><b>'+S.players[x.i].name+' Ship '+x.id+'</b> · offer $'+x.price+' / tonne<br>Loaded '+boat.cargo+'/'+boat.cap+' tonnes'+(j===m.cursor?' · <b>NEXT</b>':'')+'</div>'}).join('')+'</div></div><p><b>Next:</b> '+marketNextText()+'</p><button onclick="marketStep()">Resolve next offer</button><button onclick="marketAll()">Resolve all</button><h3>Transactions</h3>'+m.history.map(x=>'<p>'+x+'</p>').join('')+'</section>';
  }
  
  if(S.phase==='sail')out+='<section><h2>Final step · Ship movement</h2><p>Movement concludes the round. All ships arriving at Peru or Europe trade next round. New charters depart Europe; a loaded ship in Peru may depart or wait.</p>'+
@@ -597,17 +637,22 @@ return {supply,sellers,capacity,buyers,pressure,typicalBudget,bestEuropean,expec
 }
 
 function botAsk(q,c){
-if(c.buyers===0)return Math.min(9,c.maxPurchasePrice);
-let urgency=(q.cash<12?2:q.cash<25?1:0)+(q.stock>=7?2:q.stock>=4?1:0);
-let price=11-Math.round(c.pressure*3)-urgency;
-// Sellers with more stock than their likely share of the boats undercut more sharply in a glut.
-if(c.pressure>.35&&c.sellers>c.buyers&&q.stock>c.capacity/c.sellers)price--;
-if(q.stock<=2&&q.cash>=30)price+=2;
-// Even a rich buyer will not sensibly pay more than the projected European resale profit allows.
-let competitiveCeiling=Math.max(1,c.maxPurchasePrice-Math.max(0,Math.round(c.pressure*3)));
-price=Math.min(price,Math.max(1,c.typicalBudget),competitiveCeiling);
-return Math.max(1,Math.min(25,price));
+ if(c.buyers===0)return Math.min(9,c.maxPurchasePrice);
+ // Estimate how many tonnes could remain after today's buying and what would
+ // be thrown away above the two-tonne dock allowance.
+ const likelyShare=c.supply?Math.min(q.stock,c.capacity*q.stock/c.supply):0;
+ const threatened=Math.max(0,q.stock-likelyShare-DOCK_LIMIT);
+ const certainRisk=Math.max(0,q.stock-DOCK_LIMIT);
+ const cashUrgency=q.cash<12?2:q.cash<25?1:0;
+ let price=11-Math.round(c.pressure*2.5)-cashUrgency;
+ price-=Math.min(5,Math.ceil(threatened*2));
+ // With excess stock and multiple sellers, lean toward clearing the docks.
+ if(certainRisk>0&&c.sellers>c.buyers)price--;
+ if(q.stock<=DOCK_LIMIT&&q.cash>=30)price+=2;
+ const ceiling=Math.max(1,c.maxPurchasePrice-Math.max(0,Math.round(c.pressure*2)));
+ return Math.max(1,Math.min(25,price,Math.max(1,c.typicalBudget),ceiling));
 }
+
 function botBid(q,c){
 const i=S.players.indexOf(q),boats=S.boats.filter(b=>b.owner===i&&b.zone===0&&b.cargo<b.cap);
 const free=boats.reduce((n,b)=>n+b.cap-b.cargo,0);
@@ -642,22 +687,42 @@ function peru(){
 }
 
 function marketNextText(){
-const m=S.market,b=m.bids[m.cursor];if(!b)return 'Market complete.';
-const sell=m.asks.find(x=>x.left>0&&x.price<=b.price);
-if(!sell)return S.players[b.i].name+' Ship '+b.id+' has no eligible seller at $'+b.price+'.';
-return S.players[b.i].name+' Ship '+b.id+' offers $'+b.price+'; cheapest eligible seller is '+S.players[sell.i].name+' asking $'+sell.price+'.';
+ const m=S.market,b=m.bids[m.cursor];if(!b)return 'Market complete.';
+ const boat=S.boats.find(x=>x.id===b.id),buyer=S.players[b.i];
+ const sell=m.asks.find(x=>x.left>0&&x.price<=b.price);
+ if(boat.cargo>=boat.cap)return buyer.name+' Ship '+b.id+' is full.';
+ if(!sell)return buyer.name+' Ship '+b.id+' has no eligible seller at $'+b.price+'.';
+ const finance=buyer.cash<b.price?(b.i===0?' Borrow before continuing if you want to fill the hold.':' Bot may finance the next tonne if worthwhile.'):'';
+ return buyer.name+' Ship '+b.id+' ('+(boat.cap-boat.cargo)+'t free) offers $'+b.price+
+  '; next seller '+S.players[sell.i].name+' asks $'+sell.price+'.'+finance;
 }
 
 function marketStep(){
-const m=S.market,b=m.bids[m.cursor];if(!b){finishMarket();return}
-const buyer=S.players[b.i],boat=S.boats.find(x=>x.id===b.id),sell=m.asks.find(x=>x.left>0&&x.price<=b.price);
-const qty=sell?Math.min(sell.left,boat.cap-boat.cargo,Math.floor(buyer.cash/b.price)):0;
-if(qty>0){
-const seller=S.players[sell.i];buyer.cash-=qty*b.price;seller.cash+=qty*b.price;seller.stock-=qty;sell.left-=qty;boat.cargo+=qty;m.sales++;
-const line=buyer.name+' Ship '+b.id+' buys '+qty+' tonnes from '+seller.name+' at $'+b.price+' = $'+qty*b.price+'.';
-m.history.unshift(line);note(line);
-}else m.history.unshift(buyer.name+' Ship '+b.id+' cannot purchase at $'+b.price+'.');
-m.cursor++;if(m.cursor>=m.bids.length){finishMarket();return}render();
+ const m=S.market,b=m.bids[m.cursor];
+ if(!b){finishMarket();return;}
+ const buyer=S.players[b.i],boat=S.boats.find(x=>x.id===b.id);
+ const sell=boat.cargo<boat.cap?m.asks.find(x=>x.left>0&&x.price<=b.price):null;
+ if(sell&&buyer.cash<b.price&&b.i!==0){
+  const bestEuropean=Math.max(...S.markets.map(p=>p.price-Math.floor((p.fill+boat.cargo+1)/2)));
+  // A bot may borrow for a real, profitable tonne, not merely to speculate.
+  if(bestEuropean>=b.price+2)botFinance(b.i,b.price,5,1);
+ }
+ const qty=sell?Math.min(sell.left,boat.cap-boat.cargo,Math.floor(buyer.cash/b.price)):0;
+ if(qty>0){
+  const seller=S.players[sell.i];
+  buyer.cash-=qty*b.price;seller.cash+=qty*b.price;seller.stock-=qty;sell.left-=qty;boat.cargo+=qty;m.sales++;
+  const line=buyer.name+' Ship '+b.id+' buys '+qty+' tonnes from '+seller.name+' at $'+b.price+' = $'+qty*b.price+'.';
+  m.history.unshift(line);note(line);
+  // Keep the same buying offer active across all qualifying sellers until
+  // the ship is filled, the offers run out, or available finance runs out.
+  if(boat.cargo<boat.cap&&m.asks.some(x=>x.left>0&&x.price<=b.price)){
+   render();return;
+  }
+ }else if(sell)m.history.unshift(buyer.name+' Ship '+b.id+' cannot afford another tonne at $'+b.price+'.');
+ else m.history.unshift(buyer.name+' Ship '+b.id+' has no more eligible cargo or free space.');
+ m.cursor++;
+ if(m.cursor>=m.bids.length){finishMarket();return;}
+ render();
 }
 
 function finishMarket(){
