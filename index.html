@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Concessions: The Guano Age — v0.7.1</title>
+<title>Concessions: The Guano Age — v0.7.2</title>
 <style>
 body{font:15px Georgia,serif;background:#eee4ce;color:#32291e;max-width:1150px;margin:auto;padding:22px}
 h1,h2{color:#583b22}button,select,input{font:inherit;padding:7px;margin:3px;border:1px solid #947b58;border-radius:4px;background:#fffaf0}
@@ -62,7 +62,7 @@ small{color:#685b49}.ship{display:inline-block;padding:5px;background:#e8dcc4;ma
 @media(max-width:600px){.opening-fleet{grid-template-columns:repeat(2,minmax(0,1fr))}.opening-vessel{padding:7px}.opening-vessel button{font-size:13px}}
 </style>
 <h1>Concessions <small>— The Guano Age</small></h1>
-<p><strong>Version 0.7.1 · Build 030</strong> · 1 human vs 2–4 bots · five-player default · $30 starting cash · public concession cards · automatic 1t per active card · 12 rounds · 2t dock limit.</p>
+<p><strong>Version 0.7.2 · Build 031</strong> · 1 human vs 2–4 bots · five-player default · $30 cash · automatic 1t per active concession · 12 rounds · 2t dock · smarter bot departures.</p>
 <section><label>Players <select id="count"><option>3</option><option>4</option><option selected>5</option></select></label><button onclick="start()">New game</button><button type="button" id="rulesButton" onclick="document.getElementById('rulesDialog').showModal()" aria-haspopup="dialog" aria-controls="rulesDialog">📜 Rules</button><span id="status"></span></section>
 
 <dialog id="rulesDialog" aria-labelledby="rulesTitle">
@@ -105,7 +105,7 @@ small{color:#685b49}.ship{display:inline-block;padding:5px;background:#e8dcc4;ma
    <p>Loaded ships at Europe commit or bluff using face-down markers. A bluff-only ship can retain its cargo. Each port clears all committed cargo at one price, reduced by $1 per 2t unloaded, with partial levels carrying over. European demand raises prices by $1 per round up to $25.</p>
   </div>
   <div class="rules-section"><h3>5. Charter auctions and movement</h3>
-   <p>Available ships at Europe are chartered with simultaneous hidden bids, <strong>one bid for each free pawn</strong>. A merchant with two free pawns may bid twice and win two ships. <strong>$0 is a valid bid</strong> that can win an otherwise unclaimed ship; enter -1 to pass a pawn. Bids rank from highest to lowest; equal bids prioritize first pawn bids ahead of second pawn bids, then rotating First Player order. A merchant must have cash to cover their combined bids, but only pays bids that win ships. A player may operate two charter pawns. Ships move at each round's end Europe → South Atlantic → Peru → North Atlantic → Europe, and only trade on rounds following their arrival.</p>
+   <p>Available ships at Europe are chartered with simultaneous hidden bids, <strong>one bid for each free pawn</strong>. A merchant with two free pawns may bid twice and win two ships. <strong>$0 is a valid bid</strong> that can win an otherwise unclaimed ship; enter -1 to pass a pawn. Bids rank from highest to lowest; equal bids prioritize first pawn bids ahead of second pawn bids, then rotating First Player order. A merchant must have cash to cover their combined bids, but only pays bids that win ships. A player may operate two charter pawns. Ships move at each round's end Europe → South Atlantic → Peru → North Atlantic → Europe, and only trade on rounds following their arrival. <strong>Loaded ships may leave Peru partly filled.</strong> Bot captains assess prospective cargo, competition, cash, European sale value and the cost of delay, and will wait at most one further buying opportunity after taking on guano. Human merchants decide for their own ships.</p>
   </div>
   <div class="rules-section"><h3>Fixed end of the Guano Age</h3>
    <p><strong>Round 12</strong> is the final round of concession production and Peru trading. The docks then close. Two final ship movements and European sale windows allow cargo to finish its voyage. The last sale is in round 14; the merchant with the most cash minus debt wins. Unsold dock guano has no final value.</p>
@@ -326,7 +326,7 @@ function options(arr){return arr.map((x,i)=>'<option value="'+i+'">'+x+'</option
 
 function fleet(n){
  const capacities=n===5?[3,3,4,4,4,5,5,6,6]:n===4?[3,3,4,5,5,6,6]:[3,4,5,6,6];
- return capacities.map((cap,index)=>({id:index+1,cap,zone:-1,cargo:0,owner:null,pawn:null}));
+ return capacities.map((cap,index)=>({id:index+1,cap,zone:-1,cargo:0,owner:null,pawn:null,peruWait:0}));
 }
 function ownedShips(i){return S.boats.filter(b=>b.owner===i)}
 function freePawns(i){return 2-ownedShips(i).length}
@@ -470,7 +470,7 @@ function awardCharter(i,bid,id){
  const a=S.auction,b=S.boats.find(x=>x.id===id);
  if(!a||!a.queue.includes(id)||!b||b.owner!==null||b.zone!==2||freePawns(i)<=0||bid>S.players[i].cash)throw Error('Invalid charter selection');
  const pawn=nextPawn(i);if(pawn===undefined)throw Error('No charter pawn available');
- S.players[i].cash-=bid;b.owner=i;b.pawn=pawn;
+ S.players[i].cash-=bid;b.owner=i;b.pawn=pawn;b.peruWait=0;
  a.picks.push({i,bid,id,cap:b.cap,pawn});
  note(S.players[i].name+' picks '+shipName(b)+' for $'+bid+' (pawn '+(pawn+1)+').');
 }
@@ -610,7 +610,7 @@ function render(){
   out+='<section><h2>Peru Market — Live Resolution</h2><p>Cheapest sellers on the left; highest buying offers first on the right. Buyers pay their full offer. A ship can buy repeatedly from different sellers until it is full or unable to buy another tonne; borrowers may take a loan between purchases.</p><div class="grid"><div><h3>Islands · Precio</h3>'+m.asks.map(x=>'<div class="player" style="border-left:6px solid '+colors[x.i]+'"><b>'+S.players[x.i].name+'</b> · minimum $'+x.price+' / tonne<br>'+cubes(x.left)+' <b>'+x.left+' tonnes</b></div>').join('')+'</div><div><h3>Ships · Oferta</h3>'+m.bids.map((x,j)=>{const boat=S.boats.find(b=>b.id===x.id);return '<div class="player" style="border-left:6px solid '+colors[x.i]+';'+(j===m.cursor?'background:#f8e1a4':'')+'"><b>'+S.players[x.i].name+' Ship '+x.id+'</b> · offer $'+x.price+' / tonne<br>Loaded '+boat.cargo+'/'+boat.cap+' tonnes'+(j===m.cursor?' · <b>NEXT</b>':'')+'</div>'}).join('')+'</div></div><p><b>Next:</b> '+marketNextText()+'</p><button onclick="marketStep()">Resolve next offer</button><button onclick="marketAll()">Resolve all</button><h3>Transactions</h3>'+m.history.map(x=>'<p>'+x+'</p>').join('')+'</section>';
  }
  
- if(S.phase==='sail')out+='<section><h2>Final step · Ship movement</h2><p>Movement concludes the round. All ships arriving at Peru or Europe trade next round. New charters depart Europe; a loaded ship in Peru may depart or wait.</p>'+
+ if(S.phase==='sail')out+='<section><h2>Final step · Ship movement</h2><p>Movement concludes the round. All ships arriving at Peru or Europe trade next round. New charters depart Europe; a loaded ship in Peru may depart or wait. Bot captains consider likely cargo and European revenue, and never wait more than one extra market with guano on board. You choose whether your own ships depart.</p>'+
  (S.docksClosed?'':ownedShips(0).filter(b=>b.zone===0).map(b=>'<p>'+shipName(b)+' ('+b.cargo+'/'+b.cap+'t) <label><input type="checkbox" id="depart'+b.id+'" '+(b.cargo?'checked':'')+'> Depart Peru</label></p>').join(''))+
  '<button onclick="sail()">Move ships · End round</button></section>';
  if(S.phase==='europe')out+=euroUI();
@@ -841,6 +841,30 @@ function nextRoundAfterMovement(){
  }
 }
 
+function botShouldDepartPeru(boat){
+ if(boat.cargo<=0)return false;
+ if(boat.cargo>=boat.cap||boat.cargo>=3)return true;
+ // A loaded ship can wait one extra buying opportunity, never several rounds.
+ if((boat.peruWait||0)>=1)return true;
+ if(S.docksClosed||S.round>=PRODUCTION_ROUNDS-2)return true;
+ const owner=S.players[boat.owner],free=boat.cap-boat.cargo;
+ // Forecast concessions producing next round and the stock that survives today.
+ const remainingDock=S.players.reduce((n,p)=>n+Math.min(DOCK_LIMIT,p.stock),0);
+ const freshProduction=S.players.reduce((n,p)=>n+p.concessions.filter(c=>c.remaining>0).length,0);
+ const expectedSupply=remainingDock+freshProduction;
+ // Existing and incoming ships all compete for the same market.
+ const competingDemand=S.boats.filter(b=>b.id!==boat.id&&b.owner!==null&&(b.zone===0||b.zone===3))
+  .reduce((n,b)=>n+Math.max(0,b.cap-b.cargo),0);
+ const extraTonnes=Math.min(free,expectedSupply*free/Math.max(1,free+competingDemand));
+ const canBorrow=(owner.loans||0)<(owner.hasEuropeanSale?5:2);
+ const buyingPower=owner.cash+(canBorrow?Math.max(1,9-(owner.loans||0)):0);
+ const affordableExtra=Math.min(extraTonnes,buyingPower/8);
+ const europePerTonne=Math.max(...S.markets.map(m=>Math.max(1,m.price-Math.floor((m.fill+boat.cargo)/2))));
+ const incrementalProfit=affordableExtra*Math.max(0,europePerTonne-8);
+ // Waiting costs one European selling turn and delays the next Atlantic voyage.
+ const delayCost=5+boat.cargo*europePerTonne*.42;
+ return incrementalProfit<=delayCost;
+}
 function sail(){
  if(S.phase!=='sail')return;
  const final=S.docksClosed;
@@ -854,10 +878,16 @@ function sail(){
    return;
   }
   if(b.zone===2){if(b.cargo===0&&!final)b.zone=3;}
-  else if(b.zone===3){if(!final)b.zone=0;}
+  else if(b.zone===3){if(!final){b.zone=0;b.peruWait=0;}}
   else if(b.zone===0){
-   const depart=final?b.cargo>0:(b.owner===0?Boolean(document.getElementById('depart'+b.id)?.checked):b.cargo>=Math.min(3,b.cap));
-   if(depart&&b.cargo>0)b.zone=1;
+   const depart=final?b.cargo>0:(b.owner===0?Boolean(document.getElementById('depart'+b.id)?.checked):botShouldDepartPeru(b));
+   if(depart&&b.cargo>0){
+    note(S.players[b.owner].name+' Ship '+b.id+' departs Peru with '+b.cargo+'/'+b.cap+'t.');
+    b.zone=1;b.peruWait=0;
+   }else if(b.cargo>0){
+    b.peruWait=(b.peruWait||0)+1;
+    if(b.owner!==0)note(S.players[b.owner].name+' Ship '+b.id+' waits in Peru with '+b.cargo+'/'+b.cap+'t to seek more cargo; next departure is mandatory.');
+   }
   }else if(b.zone===1)b.zone=2;
  });
  note((final?'Final sea movement: ':'End-of-round movement: ')+S.boats.filter(b=>b.zone===2&&b.owner!==null&&b.cargo>0).length+' loaded ships arrive in Europe. They may sell in the next market.');

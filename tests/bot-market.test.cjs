@@ -250,8 +250,8 @@ test('opening setup legend identifies North Atlantic start for six-tonne ships',
  assert.equal(g.state.phase,'setupShips');
  assert.match(g.elements.app.innerHTML,/6t in the <b>North Atlantic<\/b>/);
 });
-test('Build 030 retains the progressive loan interface',()=>{
- assert.match(html,/Build 030/);
+test('Build 031 retains the progressive loan interface',()=>{
+ assert.match(html,/Build 031/);
  assert.match(html,/Bank of Peru · Loans/);
  assert.match(html,/\$9 for the first outstanding note, then \$8, \$7/);
  const g=game(5);
@@ -749,4 +749,102 @@ test('human is not prompted to borrow for a ship with no more qualifying sellers
  s.market={asks:[{i:1,price:12,left:4}],bids:[{i:0,id:b.id,price:8}],cursor:0,sales:0,history:[]};
  s.phase='marketResolve';g.eval('render()');
  assert.doesNotMatch(g.elements.app.innerHTML,/Your ship can continue buying/);
+});
+
+
+test('bot departs Peru with one tonne rather than wait with no future supply',()=>{
+ const g=game(5),s=g.state;
+ const b=s.boats.find(b=>b.owner===1);
+ b.zone=0;b.cargo=1;b.peruWait=0;
+ s.round=4;
+ s.players.forEach(p=>{p.stock=0;p.concessions.forEach(c=>{c.remaining=0})});
+ assert.equal(g.eval('botShouldDepartPeru(S.boats.find(b=>b.id==='+b.id+'))'),true);
+ s.phase='sail';g.eval('sail()');
+ assert.equal(b.zone,1);assert.equal(b.peruWait,0);
+});
+test('bot with two tonnes and poor buying power returns to Europe',()=>{
+ const g=game(5),s=g.state;
+ const b=s.boats.find(b=>b.owner===1);
+ b.zone=0;b.cargo=2;b.peruWait=0;
+ s.players[1].cash=0;s.players[1].loans=2;
+ s.players.forEach(p=>p.stock=0);
+ assert.equal(g.eval('botShouldDepartPeru(S.boats.find(b=>b.id==='+b.id+'))'),true);
+});
+test('bot with three tonnes leaves immediately as before',()=>{
+ const g=game(5),s=g.state;
+ const b=s.boats.find(b=>b.owner===1);b.zone=0;b.cargo=3;b.peruWait=0;
+ assert.equal(g.eval('botShouldDepartPeru(S.boats.find(b=>b.id==='+b.id+'))'),true);
+});
+test('a lightly loaded bot can wait one market when another purchase is profitable',()=>{
+ const g=game(5),s=g.state;
+ const b=s.boats.find(b=>b.owner===1);b.zone=0;b.cargo=1;b.peruWait=0;
+ s.round=3;s.players[1].cash=100;
+ s.players.forEach(p=>{p.stock=2;p.concessions[0].remaining=5});
+ s.boats.filter(x=>x.id!==b.id).forEach(x=>{x.zone=2});
+ s.markets.forEach(m=>{m.price=25;m.fill=0});
+ assert.equal(g.eval('botShouldDepartPeru(S.boats.find(b=>b.id==='+b.id+'))'),false);
+ s.phase='sail';g.eval('sail()');
+ assert.equal(b.zone,0);assert.equal(b.peruWait,1);
+});
+test('loaded bot cannot wait a second buying opportunity in Peru',()=>{
+ const g=game(5),s=g.state;
+ const b=s.boats.find(b=>b.owner===1);b.zone=0;b.cargo=1;b.peruWait=1;
+ s.round=3;s.players[1].cash=100;
+ s.players.forEach(p=>{p.stock=2;p.concessions[0].remaining=5});
+ s.boats.filter(x=>x.id!==b.id).forEach(x=>{x.zone=2});
+ s.markets.forEach(m=>m.price=25);
+ assert.equal(g.eval('botShouldDepartPeru(S.boats.find(b=>b.id==='+b.id+'))'),true);
+ s.phase='sail';g.eval('sail()');
+ assert.equal(b.zone,1);assert.equal(b.peruWait,0);
+});
+test('a loaded bot heads to Europe near final production rounds',()=>{
+ const g=game(5),s=g.state;
+ const b=s.boats.find(b=>b.owner===1);b.zone=0;b.cargo=1;b.peruWait=0;
+ s.round=10;s.players[1].cash=100;s.players.forEach(p=>p.stock=2);
+ assert.equal(g.eval('botShouldDepartPeru(S.boats.find(b=>b.id==='+b.id+'))'),true);
+});
+test('empty bot ships can remain at Peru and cannot depart without cargo',()=>{
+ const g=game(5),s=g.state;
+ const b=s.boats.find(b=>b.owner===1);b.zone=0;b.cargo=0;b.peruWait=0;
+ assert.equal(g.eval('botShouldDepartPeru(S.boats.find(b=>b.id==='+b.id+'))'),false);
+ s.phase='sail';g.eval('sail()');assert.equal(b.zone,0);
+});
+test('entering Peru resets the voyage waiting counter',()=>{
+ const g=game(5),s=g.state;
+ const b=s.boats.find(b=>b.owner===1);b.zone=3;b.cargo=0;b.peruWait=1;
+ s.phase='sail';g.eval('sail()');assert.equal(b.zone,0);assert.equal(b.peruWait,0);
+});
+test('human departure choice is still independent from bot decisions',()=>{
+ const g=game(5),s=g.state,b=s.boats.find(b=>b.owner===0);
+ b.zone=0;b.cargo=1;b.peruWait=1;s.phase='sail';
+ g.elements['depart'+b.id]={checked:false};
+ g.eval('sail()');assert.equal(b.zone,0);
+});
+test('chartering a new boat resets its previous voyage waiting counter',()=>{
+ const g=game(3,{auction:true}),s=g.state;
+ const b=s.boats.find(x=>x.owner===null&&x.zone===2);
+ assert.ok(b);
+ b.peruWait=2;
+ g.eval('botCharterBids=()=>[-1,-1]');
+ g.eval('charterBid(0,0)');g.eval('nextCharter()');
+ g.eval('chooseCharterShip('+b.id+')');
+ assert.equal(b.peruWait,0);
+});
+
+test('Build 031 documents that bot departures weigh delay and potential cargo',()=>{
+ assert.match(html,/Build 031/);
+ assert.match(html,/Bot captains assess prospective cargo, competition, cash, European sale value/);
+ assert.match(html,/Human merchants decide for their own ships/);
+});
+test('when bot waits for a lucrative future market it explains the delay in the log',()=>{
+ const g=game(5),s=g.state;
+ const b=s.boats.find(x=>x.owner===1);b.zone=0;b.cargo=1;b.peruWait=0;
+ s.round=3;s.players[1].cash=100;
+ s.players.forEach(p=>{p.stock=2;p.concessions[0].remaining=5});
+ s.boats.filter(x=>x.id!==b.id).forEach(x=>x.zone=2);
+ s.markets.forEach(m=>{m.price=25;m.fill=0});
+ s.phase='sail';g.eval('sail()');
+ assert.equal(b.zone,0);assert.equal(b.peruWait,1);
+ assert.match(g.elements.log.textContent,/waits in Peru with 1\//);
+ assert.match(g.elements.log.textContent,/next departure is mandatory/);
 });
