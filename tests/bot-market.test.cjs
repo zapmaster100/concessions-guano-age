@@ -131,13 +131,14 @@ test('charter pass never incurs a fee',()=>{
  assert.equal(g.state.phase,'peru');
 });
 
-test('Peru buyers pay their own offers, not sellers minimum',()=>{
+test('Peru trades settle between seller asks and buyer bids',()=>{
  const g=game(3),s=g.state,b=ship(g,3);
  b.owner=1;b.pawn=0;b.zone=0;b.cargo=0;
  s.players[1].cash=100;s.players[0].stock=3;
  s.market={asks:[{i:0,price:4,left:3}],bids:[{i:1,id:b.id,price:9}],cursor:0,sales:0,history:[]};
  s.phase='marketResolve';g.eval('marketAll()');
- assert.equal(s.players[1].cash,73);assert.equal(b.cargo,3);
+ assert.equal(s.players[1].cash,79);assert.equal(b.cargo,3);
+ assert.equal(s.players[0].cash,46);
 });
 
 test('Peru purchases cannot exceed ship hold capacity',()=>{
@@ -250,8 +251,8 @@ test('opening setup legend identifies North Atlantic start for six-tonne ships',
  assert.equal(g.state.phase,'setupShips');
  assert.match(g.elements.app.innerHTML,/6t in the <b>North Atlantic<\/b>/);
 });
-test('Build 031 retains the progressive loan interface',()=>{
- assert.match(html,/Build 031/);
+test('Build 032 retains the progressive loan interface',()=>{
+ assert.match(html,/Build 032/);
  assert.match(html,/Bank of Peru · Loans/);
  assert.match(html,/\$9 for the first outstanding note, then \$8, \$7/);
  const g=game(5);
@@ -600,7 +601,7 @@ test('ship crosses multiple distinct sellers until its hold fills, at same bid',
   bids:[{i:0,id:b.id,price:10}],cursor:0,sales:0,history:[]};s.phase='marketResolve';
  g.eval('marketAll()');
  assert.equal(b.cargo,6);
- assert.equal(s.players[0].cash,40);
+ assert.equal(s.players[0].cash,48);
  assert.equal(s.players[1].stock,0);assert.equal(s.players[2].stock,0);
  assert.equal(s.players[3].stock,0);assert.equal(s.players[4].stock,2);
 });
@@ -610,7 +611,7 @@ test('ship skips a seller asking above bid without exhausting other qualifying o
  s.market={asks:[{i:1,price:10,left:2},{i:2,price:6,left:3}],
   bids:[{i:0,id:b.id,price:8}],cursor:0,sales:0,history:[]};s.phase='marketResolve';
  g.eval('marketAll()');
- assert.equal(b.cargo,3);assert.equal(s.players[0].cash,36);
+ assert.equal(b.cargo,3);assert.equal(s.players[0].cash,39);
  assert.equal(s.players[1].stock,2);
 });
 test('human ship pauses at cash shortfall so human can borrow before next seller',()=>{
@@ -831,8 +832,8 @@ test('chartering a new boat resets its previous voyage waiting counter',()=>{
  assert.equal(b.peruWait,0);
 });
 
-test('Build 031 documents that bot departures weigh delay and potential cargo',()=>{
- assert.match(html,/Build 031/);
+test('Build 032 documents that bot departures weigh delay and potential cargo',()=>{
+ assert.match(html,/Build 032/);
  assert.match(html,/Bot captains assess prospective cargo, competition, cash, European sale value/);
  assert.match(html,/Human merchants decide for their own ships/);
 });
@@ -847,4 +848,71 @@ test('when bot waits for a lucrative future market it explains the delay in the 
  assert.equal(b.zone,0);assert.equal(b.peruWait,1);
  assert.match(g.elements.log.textContent,/waits in Peru with 1\//);
  assert.match(g.elements.log.textContent,/next departure is mandatory/);
+});
+
+test('a dollar ask no longer earns buyer full high bid',()=>{
+ const g=game(5),s=g.state,b=s.boats.find(x=>x.cap===6);
+ b.owner=1;b.zone=0;b.cargo=0;s.players[1].cash=100;
+ s.players[0].stock=4;
+ s.market={asks:[{i:0,price:1,left:4}],bids:[{i:1,id:b.id,price:12}],cursor:0,sales:0,history:[]};
+ s.phase='marketResolve';const before=s.players[0].cash;
+ g.eval('marketAll()');
+ assert.equal(s.players[0].cash-before,28);
+ assert.equal(s.players[1].cash,72);
+ assert.equal(b.cargo,4);
+ assert.match(s.market.history[0],/seller asked \$1, buyer bid \$12/);
+});
+test('selling for a higher ask earns higher price if matched to same bid',()=>{
+ assert.equal(game(5).eval('peruClearingPrice(1,12)'),7);
+ assert.equal(game(5).eval('peruClearingPrice(8,12)'),10);
+ assert.equal(game(5).eval('peruClearingPrice(12,12)'),12);
+});
+test('seller can undercut for priority, but sacrifices revenue',()=>{
+ const g=game(5),s=g.state,b=s.boats.find(x=>x.cap===6);
+ b.owner=1;b.zone=0;b.cargo=0;s.players[1].cash=100;s.players[0].stock=1;s.players[2].stock=1;
+ s.market={asks:[{i:0,price:1,left:1},{i:2,price:9,left:1}],
+  bids:[{i:1,id:b.id,price:12}],cursor:0,sales:0,history:[]};s.phase='marketResolve';
+ const c0=s.players[0].cash,c2=s.players[2].cash;
+ g.eval('marketAll()');
+ assert.equal(s.players[0].cash-c0,7);
+ assert.equal(s.players[2].cash-c2,11);
+ assert.equal(b.cargo,2);
+});
+test('midpoint price is a whole number never outside matched bid and ask',()=>{
+ const g=game(5);
+ for(let ask=1;ask<=25;ask++)for(let bid=ask;bid<=25;bid++){
+  const p=g.eval('peruClearingPrice('+ask+','+bid+')');
+  assert.ok(Number.isInteger(p)&&p>=ask&&p<=bid);
+ }
+});
+test('human can buy more units at clearing price than maximum bid permits',()=>{
+ const g=game(5),s=g.state,b=s.boats.find(x=>x.cap===6);
+ b.owner=0;b.pawn=0;b.zone=0;b.cargo=0;
+ s.players[0].cash=20;s.players[1].stock=3;
+ s.market={asks:[{i:1,price:2,left:3}],
+  bids:[{i:0,id:b.id,price:10}],cursor:0,sales:0,history:[]};s.phase='marketResolve';
+ g.eval('marketAll()');
+ assert.equal(b.cargo,3);
+ assert.equal(s.players[0].cash,2);
+});
+test('next seller can have different clearing price for same boat bid',()=>{
+ const g=game(5),s=g.state,b=s.boats.find(x=>x.cap===6);
+ b.owner=0;b.pawn=0;b.zone=0;b.cargo=0;s.players[0].cash=60;
+ s.players[1].stock=1;s.players[2].stock=1;
+ s.market={asks:[{i:1,price:1,left:1},{i:2,price:8,left:1}],
+  bids:[{i:0,id:b.id,price:12}],cursor:0,sales:0,history:[]};s.phase='marketResolve';
+ g.eval('marketStep()');assert.equal(s.players[0].cash,53);
+ assert.equal(s.market.cursor,0);
+ g.eval('marketStep()');assert.equal(s.players[0].cash,43);
+ assert.equal(b.cargo,2);
+});
+test('the borrower prompt uses actual midpoint clearing price, not bid',()=>{
+ const g=game(5),s=g.state,b=s.boats.find(x=>x.cap===6);
+ b.owner=0;b.zone=0;b.cargo=0;s.players[0].cash=8;s.players[1].stock=2;
+ s.market={asks:[{i:1,price:1,left:2}],bids:[{i:0,id:b.id,price:12}],
+  cursor:0,sales:0,history:[]};s.phase='marketResolve';
+ g.eval('render()');
+ assert.doesNotMatch(g.elements.app.innerHTML,/Your ship can continue buying/);
+ s.players[0].cash=6;g.eval('render()');
+ assert.match(g.elements.app.innerHTML,/Next tonne costs \$7/);
 });
