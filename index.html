@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Concessions: The Guano Age — v0.10.1</title>
+<title>Concessions: The Guano Age — v0.10.2</title>
 <style>
 body{font:15px Georgia,serif;background:#eee4ce;color:#32291e;max-width:1150px;margin:auto;padding:22px}
 h1,h2{color:#583b22}button,select,input{font:inherit;padding:7px;margin:3px;border:1px solid #947b58;border-radius:4px;background:#fffaf0}
@@ -62,7 +62,7 @@ small{color:#685b49}.ship{display:inline-block;padding:5px;background:#e8dcc4;ma
 @media(max-width:600px){.opening-fleet{grid-template-columns:repeat(2,minmax(0,1fr))}.opening-vessel{padding:7px}.opening-vessel button{font-size:13px}}
 </style>
 <h1>Concessions <small>— The Guano Age</small></h1>
-<p><strong>Version 0.10.1 · Build 043</strong> · 1 human vs 2–4 bots · five-player default · $40 cash · hidden concession draws · automatic 1t per active concession · variable duration · $2/t concessions · 2t dock · 3 European ports · sharper bot port choices.</p>
+<p><strong>Version 0.10.2 · Build 044</strong> · 1 human vs 2–4 bots · five-player default · $40 cash · hidden concession draws · automatic 1t per active concession · variable duration · $2/t concessions · 2t dock · 3 European ports · sharper bot port choices.</p>
 <section><label>Players <select id="count"><option>3</option><option>4</option><option selected>5</option></select></label><button onclick="start()">New game</button><button type="button" id="rulesButton" onclick="document.getElementById('rulesDialog').showModal()" aria-haspopup="dialog" aria-controls="rulesDialog">📜 Rules</button><span id="status"></span></section>
 
 <dialog id="rulesDialog" aria-labelledby="rulesTitle">
@@ -732,13 +732,28 @@ function botAsk(q,c){
  const urgency=q.cash<12?2:q.cash<25?1:0;
  return Math.max(1,Math.min(ceiling,Math.max(1,c.typicalBudget),6+scarcity-urgency-Math.min(4,failed)));
 }
+function botCommittedPayout(boat,load){
+ const commit=boat.manifest?.find(t=>t.type==='real');
+ if(!commit)return Math.max(1,Math.floor(Math.max(...S.markets.map(m=>m.price-Math.floor((m.fill+load)/2)))-1));
+ const m=S.markets[commit.dest],eta=manifestETA(boat);
+ let dist=[1];
+ for(const rival of S.boats){
+  if(rival.id===boat.id||rival.owner===null||!rival.manifest)continue;
+  const arrival=manifestETA(rival);
+  if(arrival>eta+1)continue;
+  const probability=rival.owner===boat.owner?(rival.manifest.some(t=>t.dest===commit.dest&&t.type==='real')?1:0):(rival.manifest.some(t=>t.dest===commit.dest)?.5:0);
+  const tonnes=rival.cargo||rival.cap;
+  const next=Array(dist.length+tonnes).fill(0);
+  dist.forEach((p,k)=>{next[k]+=p*(1-probability);next[k+tonnes]+=p*probability;});dist=next;
+ }
+ return Math.max(1,Math.floor(dist.reduce((sum,p,k)=>sum+p*Math.max(1,Math.min(25,m.price+eta)-Math.floor((m.fill+load+k)/2)),0)));
+}
 function botVoyageForecast(boat,c){
  const free=boat.cap-boat.cargo;
  const share=c.capacity>0?Math.min(1,c.supply/c.capacity):0;
  const extra=Math.min(free,Math.max(1,Math.round(free*share)));
  const load=boat.cargo+extra;
- const prices=S.markets.map(m=>Math.max(1,m.price-Math.floor((m.fill+load)/2))).sort((a,b)=>b-a);
- const payout=Math.max(1,Math.floor(prices[0]*.65+(prices[1]??prices[0])*.35)-1);
+ const payout=botCommittedPayout(boat,load);
  const margin=Math.max(2,Math.ceil(payout*.2));
  const ceiling=Math.floor((load*(payout-margin)-(boat.charterCost||0)-(boat.cargoCost||0))/extra);
  return {extra,load,payout,margin,ceiling};
@@ -760,7 +775,7 @@ function peru(){
    const p=S.players[i],open=S.boats.filter(b=>b.owner===i&&b.zone===0&&b.cargo<b.cap);
    const space=open.reduce((sum,b)=>sum+b.cap-b.cargo,0);
    if(!space)continue;
-   const bestEurope=Math.max(...S.markets.map(m=>m.price));
+   const bestEurope=Math.max(...open.map(b=>botCommittedPayout(b,Math.min(b.cap,b.cargo+2))));
    const prudentUnitCost=Math.max(1,Math.min(7,bestEurope-7));
    const target=Math.min(space,2)*prudentUnitCost;
    if(p.cash<target)botFinance(i,target,5,2);
@@ -1028,7 +1043,7 @@ function botShouldDepartPeru(boat){
  const canBorrow=(owner.loans||0)<(owner.hasEuropeanSale?5:2);
  const buyingPower=owner.cash+(canBorrow?Math.max(1,9-(owner.loans||0)):0);
  const affordableExtra=Math.min(extraTonnes,buyingPower/8);
- const europePerTonne=Math.max(...S.markets.map(m=>Math.max(1,m.price-Math.floor((m.fill+boat.cargo)/2))));
+ const europePerTonne=botCommittedPayout(boat,boat.cargo);
  const incrementalProfit=affordableExtra*Math.max(0,europePerTonne-8);
  // Waiting costs one European selling turn and delays the next Atlantic voyage.
  const delayCost=5+boat.cargo*europePerTonne*.42;
