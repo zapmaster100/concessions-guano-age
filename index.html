@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Concessions: The Guano Age — v0.10.2</title>
+<title>Concessions: The Guano Age — v0.10.3</title>
 <style>
 body{font:15px Georgia,serif;background:#eee4ce;color:#32291e;max-width:1150px;margin:auto;padding:22px}
 h1,h2{color:#583b22}button,select,input{font:inherit;padding:7px;margin:3px;border:1px solid #947b58;border-radius:4px;background:#fffaf0}
@@ -62,7 +62,7 @@ small{color:#685b49}.ship{display:inline-block;padding:5px;background:#e8dcc4;ma
 @media(max-width:600px){.opening-fleet{grid-template-columns:repeat(2,minmax(0,1fr))}.opening-vessel{padding:7px}.opening-vessel button{font-size:13px}}
 </style>
 <h1>Concessions <small>— The Guano Age</small></h1>
-<p><strong>Version 0.10.2 · Build 044</strong> · 1 human vs 2–4 bots · five-player default · $40 cash · hidden concession draws · automatic 1t per active concession · variable duration · $2/t concessions · 2t dock · 3 European ports · sharper bot port choices.</p>
+<p><strong>Version 0.10.3 · Build 045</strong> · 1 human vs 2–4 bots · five-player default · $40 cash · hidden concession draws · automatic 1t per active concession · variable duration · $2/t concessions · 2t dock · 3 European ports · sharper bot port choices.</p>
 <section><label>Players <select id="count"><option>3</option><option>4</option><option selected>5</option></select></label><button onclick="start()">New game</button><button type="button" id="rulesButton" onclick="document.getElementById('rulesDialog').showModal()" aria-haspopup="dialog" aria-controls="rulesDialog">📜 Rules</button><span id="status"></span></section>
 
 <dialog id="rulesDialog" aria-labelledby="rulesTitle">
@@ -427,11 +427,17 @@ if(i!==0)assignBotManifest(b);
 note(S.players[i].name+' places their first pawn on '+shipName(b)+' — starts in '+(['Peru','North Atlantic','Europe','South Atlantic'][openingZone(b)])+'.');
 }
 function botOpeningShip(i){
-const available=S.boats.filter(b=>b.owner===null);
-const held=S.boats.filter(b=>b.owner!==null);
-const zoneCount=z=>held.filter(b=>openingZone(b)===z).length;
-const score=b=>(b.cap===3?18:b.cap===4?16:b.cap===6?15:14)-8*zoneCount(openingZone(b));
-return available.sort((a,b)=>score(b)-score(a)||b.cap-a.cap||a.id-b.id)[0].id;
+ const available=S.boats.filter(b=>b.owner===null);
+ const held=S.boats.filter(b=>b.owner!==null);
+ const score=b=>{
+  const zone=openingZone(b);
+  if(zone===1)return -100; // Empty North Atlantic charter expires in Europe.
+  const competing=held.filter(r=>openingZone(r)===zone).reduce((n,r)=>n+r.cap,0);
+  const delay=zone===0?0:zone===3?1:2;
+  const load=Math.min(b.cap,5*b.cap/(b.cap+competing));
+  return load*5/(1+delay*.4);
+ };
+ return available.sort((a,b)=>score(b)-score(a)||a.id-b.id)[0].id;
 }
 function completeOpeningSelections(){
  if(S.phase!=='setupShips')return;
