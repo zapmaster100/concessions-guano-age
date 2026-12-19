@@ -131,14 +131,15 @@ test('charter pass never incurs a fee',()=>{
  assert.equal(g.state.phase,'peru');
 });
 
-test('Peru trades settle between seller asks and buyer bids',()=>{
+test('Peru buyer pays bid while seller receives only ask',()=>{
  const g=game(3),s=g.state,b=ship(g,3);
  b.owner=1;b.pawn=0;b.zone=0;b.cargo=0;
  s.players[1].cash=100;s.players[0].stock=3;
  s.market={asks:[{i:0,price:4,left:3}],bids:[{i:1,id:b.id,price:9}],cursor:0,sales:0,history:[]};
  s.phase='marketResolve';g.eval('marketAll()');
- assert.equal(s.players[1].cash,79);assert.equal(b.cargo,3);
- assert.equal(s.players[0].cash,46);
+ assert.equal(s.players[1].cash,73);assert.equal(b.cargo,3);
+ assert.equal(s.players[0].cash,37);
+ assert.equal(s.bankSpreadTotal,15);
 });
 
 test('Peru purchases cannot exceed ship hold capacity',()=>{
@@ -251,8 +252,8 @@ test('opening setup legend identifies North Atlantic start for six-tonne ships',
  assert.equal(g.state.phase,'setupShips');
  assert.match(g.elements.app.innerHTML,/6t in the <b>North Atlantic<\/b>/);
 });
-test('Build 032 retains the progressive loan interface',()=>{
- assert.match(html,/Build 032/);
+test('Build 033 retains the progressive loan interface',()=>{
+ assert.match(html,/Build 033/);
  assert.match(html,/Bank of Peru · Loans/);
  assert.match(html,/\$9 for the first outstanding note, then \$8, \$7/);
  const g=game(5);
@@ -601,7 +602,7 @@ test('ship crosses multiple distinct sellers until its hold fills, at same bid',
   bids:[{i:0,id:b.id,price:10}],cursor:0,sales:0,history:[]};s.phase='marketResolve';
  g.eval('marketAll()');
  assert.equal(b.cargo,6);
- assert.equal(s.players[0].cash,48);
+ assert.equal(s.players[0].cash,40);
  assert.equal(s.players[1].stock,0);assert.equal(s.players[2].stock,0);
  assert.equal(s.players[3].stock,0);assert.equal(s.players[4].stock,2);
 });
@@ -611,7 +612,7 @@ test('ship skips a seller asking above bid without exhausting other qualifying o
  s.market={asks:[{i:1,price:10,left:2},{i:2,price:6,left:3}],
   bids:[{i:0,id:b.id,price:8}],cursor:0,sales:0,history:[]};s.phase='marketResolve';
  g.eval('marketAll()');
- assert.equal(b.cargo,3);assert.equal(s.players[0].cash,39);
+ assert.equal(b.cargo,3);assert.equal(s.players[0].cash,36);
  assert.equal(s.players[1].stock,2);
 });
 test('human ship pauses at cash shortfall so human can borrow before next seller',()=>{
@@ -832,8 +833,8 @@ test('chartering a new boat resets its previous voyage waiting counter',()=>{
  assert.equal(b.peruWait,0);
 });
 
-test('Build 032 documents that bot departures weigh delay and potential cargo',()=>{
- assert.match(html,/Build 032/);
+test('Build 033 documents that bot departures weigh delay and potential cargo',()=>{
+ assert.match(html,/Build 033/);
  assert.match(html,/Bot captains assess prospective cargo, competition, cash, European sale value/);
  assert.match(html,/Human merchants decide for their own ships/);
 });
@@ -850,22 +851,24 @@ test('when bot waits for a lucrative future market it explains the delay in the 
  assert.match(g.elements.log.textContent,/next departure is mandatory/);
 });
 
-test('a dollar ask no longer earns buyer full high bid',()=>{
+test('a dollar ask earns one dollar per tonne even against a high bid',()=>{
  const g=game(5),s=g.state,b=s.boats.find(x=>x.cap===6);
  b.owner=1;b.zone=0;b.cargo=0;s.players[1].cash=100;
  s.players[0].stock=4;
  s.market={asks:[{i:0,price:1,left:4}],bids:[{i:1,id:b.id,price:12}],cursor:0,sales:0,history:[]};
  s.phase='marketResolve';const before=s.players[0].cash;
  g.eval('marketAll()');
- assert.equal(s.players[0].cash-before,28);
- assert.equal(s.players[1].cash,72);
+ assert.equal(s.players[0].cash-before,4);
+ assert.equal(s.players[1].cash,52);
+ assert.equal(s.bankSpreadTotal,44);
  assert.equal(b.cargo,4);
- assert.match(s.market.history[0],/seller asked \$1, buyer bid \$12/);
+ assert.match(s.market.history[0],/seller receives \$4/);
+ assert.match(s.market.history[0],/bank keeps \$44/);
 });
-test('selling for a higher ask earns higher price if matched to same bid',()=>{
- assert.equal(game(5).eval('peruClearingPrice(1,12)'),7);
- assert.equal(game(5).eval('peruClearingPrice(8,12)'),10);
- assert.equal(game(5).eval('peruClearingPrice(12,12)'),12);
+test('a higher ask earns more and leaves less bank spread at a fixed bid',()=>{
+ assert.equal(game(5).eval('peruBankSpread(1,12)'),11);
+ assert.equal(game(5).eval('peruBankSpread(8,12)'),4);
+ assert.equal(game(5).eval('peruBankSpread(12,12)'),0);
 });
 test('seller can undercut for priority, but sacrifices revenue',()=>{
  const g=game(5),s=g.state,b=s.boats.find(x=>x.cap===6);
@@ -874,45 +877,102 @@ test('seller can undercut for priority, but sacrifices revenue',()=>{
   bids:[{i:1,id:b.id,price:12}],cursor:0,sales:0,history:[]};s.phase='marketResolve';
  const c0=s.players[0].cash,c2=s.players[2].cash;
  g.eval('marketAll()');
- assert.equal(s.players[0].cash-c0,7);
- assert.equal(s.players[2].cash-c2,11);
+ assert.equal(s.players[0].cash-c0,1);
+ assert.equal(s.players[2].cash-c2,9);
+ assert.equal(s.bankSpreadTotal,14);
  assert.equal(b.cargo,2);
 });
-test('midpoint price is a whole number never outside matched bid and ask',()=>{
+test('bank spread is an integer and is zero only for matching ask and bid',()=>{
  const g=game(5);
  for(let ask=1;ask<=25;ask++)for(let bid=ask;bid<=25;bid++){
-  const p=g.eval('peruClearingPrice('+ask+','+bid+')');
-  assert.ok(Number.isInteger(p)&&p>=ask&&p<=bid);
+  const p=g.eval('peruBankSpread('+ask+','+bid+')');
+  assert.ok(Number.isInteger(p)&&p>=0&&p===bid-ask);
  }
 });
-test('human can buy more units at clearing price than maximum bid permits',()=>{
+test('buyer must afford their whole bid even when seller asks much less',()=>{
  const g=game(5),s=g.state,b=s.boats.find(x=>x.cap===6);
  b.owner=0;b.pawn=0;b.zone=0;b.cargo=0;
  s.players[0].cash=20;s.players[1].stock=3;
  s.market={asks:[{i:1,price:2,left:3}],
   bids:[{i:0,id:b.id,price:10}],cursor:0,sales:0,history:[]};s.phase='marketResolve';
  g.eval('marketAll()');
- assert.equal(b.cargo,3);
- assert.equal(s.players[0].cash,2);
+ assert.equal(b.cargo,2);
+ assert.equal(s.players[0].cash,0);
+ assert.equal(s.players[1].stock,1);
+ assert.equal(s.bankSpreadTotal,16);
 });
-test('next seller can have different clearing price for same boat bid',()=>{
+test('next seller receives its own ask while the same boat pays the same bid',()=>{
  const g=game(5),s=g.state,b=s.boats.find(x=>x.cap===6);
  b.owner=0;b.pawn=0;b.zone=0;b.cargo=0;s.players[0].cash=60;
  s.players[1].stock=1;s.players[2].stock=1;
  s.market={asks:[{i:1,price:1,left:1},{i:2,price:8,left:1}],
   bids:[{i:0,id:b.id,price:12}],cursor:0,sales:0,history:[]};s.phase='marketResolve';
- g.eval('marketStep()');assert.equal(s.players[0].cash,53);
+ g.eval('marketStep()');assert.equal(s.players[0].cash,48);
  assert.equal(s.market.cursor,0);
- g.eval('marketStep()');assert.equal(s.players[0].cash,43);
+ g.eval('marketStep()');assert.equal(s.players[0].cash,36);
+ assert.equal(s.bankSpreadTotal,15);
  assert.equal(b.cargo,2);
 });
-test('the borrower prompt uses actual midpoint clearing price, not bid',()=>{
+test('human must afford full buyer bid even if seller asks one dollar',()=>{
  const g=game(5),s=g.state,b=s.boats.find(x=>x.cap===6);
- b.owner=0;b.zone=0;b.cargo=0;s.players[0].cash=8;s.players[1].stock=2;
+ b.owner=0;b.zone=0;b.cargo=0;s.players[0].cash=12;s.players[1].stock=2;
  s.market={asks:[{i:1,price:1,left:2}],bids:[{i:0,id:b.id,price:12}],
   cursor:0,sales:0,history:[]};s.phase='marketResolve';
  g.eval('render()');
  assert.doesNotMatch(g.elements.app.innerHTML,/Your ship can continue buying/);
- s.players[0].cash=6;g.eval('render()');
- assert.match(g.elements.app.innerHTML,/Next tonne costs \$7/);
+ s.players[0].cash=11;g.eval('render()');
+ assert.match(g.elements.app.innerHTML,/Next tonne costs \$12/);
+});
+
+test('self trading at a high bid costs bank spread rather than returning the full bid',()=>{
+ const g=game(5),s=g.state,b=s.boats.find(x=>x.cap===6);
+ b.owner=0;b.pawn=0;b.zone=0;b.cargo=0;s.players[0].cash=100;s.players[0].stock=2;
+ s.market={asks:[{i:0,price:1,left:2}],bids:[{i:0,id:b.id,price:15}],cursor:0,sales:0,bankSpread:0,history:[]};
+ s.phase='marketResolve';g.eval('marketAll()');
+ assert.equal(b.cargo,2);
+ assert.equal(s.players[0].cash,72); // $30 bid payment less $2 own sales.
+ assert.equal(s.bankSpreadTotal,28);
+ assert.equal(s.market.bankSpread,28);
+});
+test('self dealing with matching bid and ask creates no bank spread, but low bid means low priority',()=>{
+ const g=game(5),s=g.state,b=s.boats.find(x=>x.cap===6);
+ b.owner=0;b.pawn=0;b.zone=0;b.cargo=0;s.players[0].cash=30;s.players[0].stock=1;
+ s.market={asks:[{i:0,price:1,left:1}],bids:[{i:0,id:b.id,price:1}],cursor:0,sales:0,bankSpread:0,history:[]};
+ s.phase='marketResolve';g.eval('marketAll()');
+ assert.equal(b.cargo,1);assert.equal(s.players[0].cash,30);assert.equal(s.bankSpreadTotal,0);
+});
+test('a transaction with equal bids and asks transfers money without any bank spread',()=>{
+ const g=game(5),s=g.state,b=s.boats.find(x=>x.cap===6);
+ b.owner=1;b.zone=0;b.cargo=0;s.players[1].cash=60;s.players[0].stock=2;
+ s.market={asks:[{i:0,price:9,left:2}],bids:[{i:1,id:b.id,price:9}],cursor:0,sales:0,bankSpread:0,history:[]};
+ s.phase='marketResolve';g.eval('marketAll()');
+ assert.equal(s.players[1].cash,42);assert.equal(s.bankSpreadTotal,0);
+});
+test('bank receives exactly the difference between buyer payment and seller revenue',()=>{
+ const g=game(5),s=g.state,b=s.boats.find(x=>x.cap===6);
+ b.owner=1;b.zone=0;b.cargo=0;s.players[1].cash=100;s.players[0].stock=3;
+ const before=s.players.reduce((x,p)=>x+p.cash,0);
+ s.market={asks:[{i:0,price:4,left:3}],bids:[{i:1,id:b.id,price:11}],cursor:0,sales:0,bankSpread:0,history:[]};
+ s.phase='marketResolve';g.eval('marketAll()');
+ assert.equal(before-s.players.reduce((x,p)=>x+p.cash,0),21);
+ assert.equal(s.bankSpreadTotal,21);
+});
+test('next market preview explains all three payment amounts',()=>{
+ const g=game(5),s=g.state,b=s.boats.find(x=>x.cap===6);
+ b.owner=1;b.zone=0;b.cargo=0;s.players[0].stock=2;
+ s.market={asks:[{i:0,price:5,left:2}],bids:[{i:1,id:b.id,price:12}],cursor:0,sales:0,bankSpread:0,history:[]};
+ s.phase='marketResolve';
+ const preview=g.eval('marketNextText()');
+ assert.match(preview,/Buyer pays \$12/);
+ assert.match(preview,/seller receives \$5/);
+ assert.match(preview,/bank keeps \$7/);
+});
+test('bank spread amount is displayed during Peru market resolution',()=>{
+ const g=game(5),s=g.state,b=s.boats.find(x=>x.cap===6);
+ b.owner=0;b.zone=0;b.cargo=0;s.players[1].stock=1;
+ s.market={asks:[{i:1,price:5,left:1}],bids:[{i:0,id:b.id,price:8}],cursor:0,sales:0,bankSpread:0,history:[]};
+ s.phase='marketResolve';g.eval('render()');
+ assert.match(g.elements.app.innerHTML,/Bank spread collected this market: \$0/);
+ g.eval('marketStep()');
+ assert.equal(s.bankSpreadTotal,3);
 });
