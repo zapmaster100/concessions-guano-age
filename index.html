@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Concessions: The Guano Age — v0.8.0</title>
+<title>Concessions: The Guano Age — v0.8.1</title>
 <style>
 body{font:15px Georgia,serif;background:#eee4ce;color:#32291e;max-width:1150px;margin:auto;padding:22px}
 h1,h2{color:#583b22}button,select,input{font:inherit;padding:7px;margin:3px;border:1px solid #947b58;border-radius:4px;background:#fffaf0}
@@ -62,7 +62,7 @@ small{color:#685b49}.ship{display:inline-block;padding:5px;background:#e8dcc4;ma
 @media(max-width:600px){.opening-fleet{grid-template-columns:repeat(2,minmax(0,1fr))}.opening-vessel{padding:7px}.opening-vessel button{font-size:13px}}
 </style>
 <h1>Concessions <small>— The Guano Age</small></h1>
-<p><strong>Version 0.8.0 · Build 034</strong> · 1 human vs 2–4 bots · five-player default · $30 cash · automatic 1t per active concession · variable duration · $2/t concessions · 2t dock · smarter bot departures.</p>
+<p><strong>Version 0.8.1 · Build 035</strong> · 1 human vs 2–4 bots · five-player default · $30 cash · automatic 1t per active concession · variable duration · $2/t concessions · 2t dock · smarter bot departures.</p>
 <section><label>Players <select id="count"><option>3</option><option>4</option><option selected>5</option></select></label><button onclick="start()">New game</button><button type="button" id="rulesButton" onclick="document.getElementById('rulesDialog').showModal()" aria-haspopup="dialog" aria-controls="rulesDialog">📜 Rules</button><span id="status"></span></section>
 
 <dialog id="rulesDialog" aria-labelledby="rulesTitle">
@@ -108,7 +108,7 @@ small{color:#685b49}.ship{display:inline-block;padding:5px;background:#e8dcc4;ma
    <p>Available ships at Europe are chartered with simultaneous hidden bids, <strong>one bid for each free pawn</strong>. A merchant with two free pawns may bid twice and win two ships. <strong>$0 is a valid bid</strong> that can win an otherwise unclaimed ship; enter -1 to pass a pawn. Bids rank from highest to lowest; equal bids prioritize first pawn bids ahead of second pawn bids, then rotating First Player order. A merchant must have cash to cover their combined bids, but only pays bids that win ships. A player may operate two charter pawns. Ships move at each round's end Europe → South Atlantic → Peru → North Atlantic → Europe, and only trade on rounds following their arrival. <strong>Loaded ships may leave Peru partly filled.</strong> Bot captains assess prospective cargo, competition, cash, European sale value and the cost of delay, and will wait at most one further buying opportunity after taking on guano. Human merchants decide for their own ships.</p>
   </div>
   <div class="rules-section"><h3>Fixed end of the Guano Age</h3>
-   <p>There is <strong>no fixed round limit</strong>. Peru trading and production end when <strong>no concessions remain active</strong>, or when <strong>the deck is empty and only one active concession remains</strong>. Two final ship movements and European sale windows allow cargo to finish its voyage. After the last European sale, the merchant with the most cash minus debt wins. Unsold dock guano has no final value.</p>
+   <p>There is <strong>no fixed round limit</strong>. Peru trading and production end when <strong>no concessions remain active</strong>, or when <strong>the deck is empty and active concessions have dwindled to one per merchant or fewer</strong>. At that point, no further Peru purchases occur and two final ship movements and European sale windows allow cargo to finish its voyage. Bot merchants also avoid new charters once those voyages can no longer plausibly earn a return before depletion. After the last European sale, the merchant with the most cash minus debt wins. Unsold dock guano has no final value.</p>
   </div>
  </div>
 </dialog>
@@ -224,11 +224,11 @@ function concessionDeckHTML(){
  (S.players[0].cash>=c.fee?'<button onclick="buyConcession('+c.id+')">Buy for $'+c.fee+'</button>':'<small>Borrow to afford this card</small>')+'</div>').join('')+'</div>';
 }
 function concessionSetupHTML(){
- return '<section class="charterbox"><h2>Opening concession · Peru Office</h2><p>Everyone <b>must buy one concession</b> before selecting an opening ship. Three of the 21 cards have been removed unseen. Cards provide <b>3–6 producing rounds</b>, each giving <b>1 tonne per round</b>. Price is <b>$2 per tonne</b> of lifetime production ($6–$12 per concession).</p><div class="turnbox"><b>Your turn to buy.</b> Starting cash $'+S.players[0].cash+'. The game has no fixed round limit: it ends when no active concessions remain, or when the deck is empty and only one active concession remains.</div>'+concessionDeckHTML()+'</section>';
+ return '<section class="charterbox"><h2>Opening concession · Peru Office</h2><p>Everyone <b>must buy one concession</b> before selecting an opening ship. Three of the 21 cards have been removed unseen. Cards provide <b>3–6 producing rounds</b>, each giving <b>1 tonne per round</b>. Price is <b>$2 per tonne</b> of lifetime production ($6–$12 per concession).</p><div class="turnbox"><b>Your turn to buy.</b> Starting cash $'+S.players[0].cash+'. The game has no fixed round limit: it ends when no active concessions remain, or when the deck is empty and active concessions fall to one per player or fewer.</div>'+concessionDeckHTML()+'</section>';
 }
 function concessionMarketHTML(){
  const p=S.players[0],active=p.concessions.filter(c=>c.remaining>0).length;
- return '<section class="charterbox"><h2>Concession Office · After Peru market</h2><p>Buy any number of available concessions or pass, priced at <b>$2 per tonne</b> of lifetime production. All active cards produce simultaneously starting next round, at 1 tonne each per round. There is no ownership limit. Unsold dock stock over 2t is lost after trading; once no concessions are active or only one active remains with an empty deck, Peru closes.</p>'+
+ return '<section class="charterbox"><h2>Concession Office · After Peru market</h2><p>Buy any number of available concessions or pass, priced at <b>$2 per tonne</b> of lifetime production. All active cards produce simultaneously starting next round, at 1 tonne each per round. There is no ownership limit. Unsold dock stock over 2t is lost after trading; once no concessions are active, or the deck is empty and at most one active concession per player remains, Peru closes.</p>'+
  '<p><b>Cash:</b> $'+p.cash+' · <b>Debt:</b> $'+p.debt+' · <b>Owned:</b> '+p.concessions.length+' · <b>Active:</b> '+active+' · <b>Cards remaining:</b> '+S.concessionDeck.length+'</p>'+
  concessionDeckHTML()+'<button onclick="finishConcessionPurchases()">Done buying — continue to Europe</button></section>';
 }
@@ -405,6 +405,13 @@ function beginCharter(after){
 
 function botCharterBid(i,ships){
  if(freePawns(i)<=0||!ships.length)return -1;
+ // Charters from Europe take two movements to Peru, then another two
+ // to return to Europe. Avoid voyages that will not find production.
+ if(S.concessionDeck.length===0){
+  const active=activeConcessionCount();
+  const horizon=Math.max(0,...S.players.flatMap(p=>p.concessions.map(c=>c.remaining)));
+  if(active<=S.players.length+2||horizon<=3)return -1;
+ }
  const largest=ships.reduce((best,ship)=>ship.cap>best.cap?ship:best);
  const p=S.players[i],best=Math.max(...S.markets.map(m=>Math.max(1,m.price-Math.floor((m.fill+largest.cap)/2))));
  const possibleProfit=Math.max(0,(best-5)*largest.cap);
@@ -594,7 +601,7 @@ function render(){
  const p=S.players[0],a=document.getElementById('app');
  document.getElementById('status').textContent=' Round '+S.round+' · '+S.phase;
  let out='<section><h2>Turn Order</h2><p><b>First Player marker:</b> <span style="color:'+colors[S.firstPlayer]+';font-weight:bold">◆ '+S.players[S.firstPlayer].name+'</span> · Clockwise: '+clockwise().map(i=>(i===S.firstPlayer?'◆ ':'')+S.players[i].name).join(' → ')+'</p><small>Peru seller ties: earlier in turn order first. Buyer ties: later in turn order first. Charter ties: earlier in turn order first.</small></section>'+financeHTML()+
- '<section><h2>Merchant Houses</h2><p>Concessions automatically produce 1t per active card each round. <b>No fixed round limit.</b> Peru closes when no active concessions remain, or the deck is empty with just one active concession.</p><p><b>Concession clock:</b> '+S.concessionDeck.length+' cards available · '+activeConcessionCount()+' active concessions. When Peru closes, two final ship movements and the last European sale remain.</p><div class="grid">'+S.players.map((x,i)=>'<div class="player" style="border-top:5px solid '+colors[i]+'"><b>'+x.name+'</b><p>Cash '+money(x.cash)+' · Debt '+money(x.debt||0)+' ('+(x.loans||0)+' notes) · Dock stock '+x.stock+'t · Wasted '+x.discardedTotal+'t · Active concessions '+x.concessions.filter(c=>c.remaining>0).length+'</p>'+concessionHoldings(x) +ships(x,i)+'</div>').join('')+'</div></section>';
+ '<section><h2>Merchant Houses</h2><p>Concessions automatically produce 1t per active card each round. <b>No fixed round limit.</b> Peru closes when no active concessions remain, or the deck is empty with at most one active concession per player.</p><p><b>Concession clock:</b> '+S.concessionDeck.length+' cards available · '+activeConcessionCount()+' active concessions. When Peru closes, two final ship movements and the last European sale remain.</p><div class="grid">'+S.players.map((x,i)=>'<div class="player" style="border-top:5px solid '+colors[i]+'"><b>'+x.name+'</b><p>Cash '+money(x.cash)+' · Debt '+money(x.debt||0)+' ('+(x.loans||0)+' notes) · Dock stock '+x.stock+'t · Wasted '+x.discardedTotal+'t · Active concessions '+x.concessions.filter(c=>c.remaining>0).length+'</p>'+concessionHoldings(x) +ships(x,i)+'</div>').join('')+'</div></section>';
  if(S.lastProduction)out+='<section><h2>Automatic production · Round '+S.lastProduction.round+'</h2><p>'+S.players.map((x,i)=>x.name+': <b>'+S.lastProduction.byPlayer[i]+'t</b>').join(' · ')+'</p></section>';
  if(S.players[0].concessions.length)out+=reserveScreenHTML();
  if(S.phase==='setupConcessions')out+=concessionSetupHTML();
@@ -747,7 +754,7 @@ function activeConcessionCount(){
 function concessionEndReason(){
  const active=activeConcessionCount();
  if(active===0)return 'no active concessions remain';
- if(S.concessionDeck.length===0&&active===1)return 'concession deck exhausted with only one active concession remaining';
+ if(S.concessionDeck.length===0&&active<=S.players.length)return 'concession deck exhausted with '+active+' active concessions remaining (one or fewer per merchant)';
  return null;
 }
 function closeDocksIfConcessionsEnd(){
@@ -874,7 +881,7 @@ function botShouldDepartPeru(boat){
  if(boat.cargo>=boat.cap||boat.cargo>=3)return true;
  // A loaded ship can wait one extra buying opportunity, never several rounds.
  if((boat.peruWait||0)>=1)return true;
- if(S.docksClosed||activeConcessionCount()<=1&&S.concessionDeck.length===0)return true;
+ if(S.docksClosed||S.concessionDeck.length===0&&activeConcessionCount()<=S.players.length+1)return true;
  const owner=S.players[boat.owner],free=boat.cap-boat.cargo;
  // Forecast concessions producing next round and the stock that survives today.
  const remainingDock=S.players.reduce((n,p)=>n+Math.min(DOCK_LIMIT,p.stock),0);
