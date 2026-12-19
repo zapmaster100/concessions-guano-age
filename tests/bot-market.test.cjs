@@ -38,7 +38,7 @@ function assertFleet(g,n){
  const s=g.state;
  assert.equal(s.boats.length,2*n-1);
  assert.equal(s.boats.reduce((acc,b)=>acc+b.cap,0),8*n);
- assert.equal(s.markets.length,n);
+ assert.equal(s.markets.length,3);
  for(const b of s.boats)assert.ok(b.cargo>=0&&b.cargo<=b.cap);
  s.players.forEach((p,i)=>assert.ok(s.boats.filter(b=>b.owner===i).length<=2));
 }
@@ -253,8 +253,8 @@ test('opening setup legend identifies North Atlantic start for six-tonne ships',
  assert.equal(g.state.phase,'setupShips');
  assert.match(g.elements.app.innerHTML,/6t in the <b>North Atlantic<\/b>/);
 });
-test('Build 035 retains the progressive loan interface',()=>{
- assert.match(html,/Build 035/);
+test('Build 036 retains the progressive loan interface',()=>{
+ assert.match(html,/Build 036/);
  assert.match(html,/Bank of Peru · Loans/);
  assert.match(html,/\$9 for the first outstanding note, then \$8, \$7/);
  const g=game(5);
@@ -849,8 +849,8 @@ test('chartering a new boat resets its previous voyage waiting counter',()=>{
  assert.equal(b.peruWait,0);
 });
 
-test('Build 035 documents that bot departures weigh delay and potential cargo',()=>{
- assert.match(html,/Build 035/);
+test('Build 036 documents that bot departures weigh delay and potential cargo',()=>{
+ assert.match(html,/Build 036/);
  assert.match(html,/Bot captains assess prospective cargo, competition, cash, European sale value/);
  assert.match(html,/Human merchants decide for their own ships/);
 });
@@ -1117,5 +1117,73 @@ test('late loaded bot ships depart Peru before the concession clock runs out',()
 test('rules communicate earlier closure and bot charter restraint',()=>{
  assert.match(html,/one per merchant or fewer/);
  assert.match(html,/Bot merchants also avoid new charters/);
- assert.match(html,/Build 035/);
+ assert.match(html,/Build 036/);
+});
+
+test('exactly three European ports are present for every player count',()=>{
+ for(const n of [3,4,5]){
+  const g=game(n);
+  assert.equal(g.state.markets.length,3);
+  assert.equal((g.elements.app.innerHTML.match(/Current level/g)||[]).length,3);
+  assert.match(g.elements.app.innerHTML,/European Ports · 3 markets/);
+ }
+});
+test('five-player ports retain the full original price range',()=>{
+ const g=game(5);
+ assert.deepEqual(g.state.markets.map(p=>[p.name,p.price]),[['Liverpool',9],['Hamburg',13],['Rotterdam',17]]);
+});
+test('four-player ports still have three markets and their original highest price',()=>{
+ const g=game(4);
+ assert.deepEqual(g.state.markets.map(p=>[p.name,p.price]),[['Liverpool',9],['Hamburg',13],['Antwerp',15]]);
+});
+test('three-player markets retain their original starting prices',()=>{
+ const g=game(3);
+ assert.deepEqual(g.state.markets.map(p=>[p.name,p.price]),[['Liverpool',9],['Le Havre',11],['Hamburg',13]]);
+});
+test('a second European marker must choose one of the two different ports',()=>{
+ const g=game(5),s=g.state,b=s.boats.find(x=>x.owner===0);
+ b.zone=2;b.cargo=2;
+ s.euro={turns:[{i:0,k:0,id:b.id}],cursor:0,pass:1,tokens:[]};s.phase='europe';
+ g.elements.portChoice.value='2';g.elements.markerChoice.value='real';
+ g.eval('euroHuman()');
+ assert.equal(s.euro.pass,2);assert.equal(s.euro.tokens.length,1);
+ g.elements.portChoice.value='2';g.elements.markerChoice.value='bluff';
+ g.eval('euroHuman()');
+ assert.match(g.alerts.join(' '),/different port/);
+ assert.equal(s.euro.tokens.length,1);
+ g.elements.portChoice.value='1';
+ g.eval('euroHuman()');
+ assert.equal(s.euroReport.boats[0].commit,2);
+ assert.equal(s.euroReport.boats[0].bluff,1);
+});
+test('multiple ships choosing the same port reduce both ships common clearing price',()=>{
+ const g=game(5),s=g.state;
+ const b0=s.boats.find(b=>b.owner===0),b1=s.boats.find(b=>b.owner===1);
+ b0.zone=2;b0.cargo=2;b1.zone=2;b1.cargo=2;
+ s.markets[2].price=17;s.markets[2].fill=0;
+ s.euro={turns:[{i:0,k:0,id:b0.id},{i:1,k:0,id:b1.id}],
+ tokens:[{i:0,k:0,id:b0.id,dest:2,type:'real'},{i:1,k:0,id:b1.id,dest:2,type:'real'}]};
+ g.eval('resolveEurope()');
+ assert.equal(s.euroReport.ports[0].total,4);
+ assert.equal(s.euroReport.ports[0].payout,15);
+ assert.equal(s.euroReport.boats[0].price,15);
+ assert.equal(s.euroReport.boats[1].price,15);
+});
+test('port selection rules communicate density adjustment',()=>{
+ assert.match(html,/three trading ports/);
+ assert.match(html,/Liverpool \(\$9\), Hamburg \(\$13\) and Rotterdam \(\$17\)/);
+ assert.match(html,/Build 036/);
+});
+
+test('bots do not put a first European manifest at the clearly lowest paying port',()=>{
+ const g=game(5),s=g.state,b=s.boats.find(x=>x.owner===1);
+ b.zone=2;b.cargo=3;
+ s.markets.forEach((m,i)=>{m.price=9+i*4;m.fill=0});
+ s.euro={turns:[{i:1,k:0,id:b.id}],cursor:0,pass:1,tokens:[]};s.phase='europe';
+ g.eval('advanceEurope=()=>{}');
+ for(let i=0;i<50;i++){
+  s.euro.tokens=[];s.euro.cursor=0;
+  g.eval('botPlace(1,0)');
+  assert.ok([1,2].includes(s.euro.tokens[0].dest));
+ }
 });

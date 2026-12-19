@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Concessions: The Guano Age — v0.8.1</title>
+<title>Concessions: The Guano Age — v0.8.2</title>
 <style>
 body{font:15px Georgia,serif;background:#eee4ce;color:#32291e;max-width:1150px;margin:auto;padding:22px}
 h1,h2{color:#583b22}button,select,input{font:inherit;padding:7px;margin:3px;border:1px solid #947b58;border-radius:4px;background:#fffaf0}
@@ -62,7 +62,7 @@ small{color:#685b49}.ship{display:inline-block;padding:5px;background:#e8dcc4;ma
 @media(max-width:600px){.opening-fleet{grid-template-columns:repeat(2,minmax(0,1fr))}.opening-vessel{padding:7px}.opening-vessel button{font-size:13px}}
 </style>
 <h1>Concessions <small>— The Guano Age</small></h1>
-<p><strong>Version 0.8.1 · Build 035</strong> · 1 human vs 2–4 bots · five-player default · $30 cash · automatic 1t per active concession · variable duration · $2/t concessions · 2t dock · smarter bot departures.</p>
+<p><strong>Version 0.8.2 · Build 036</strong> · 1 human vs 2–4 bots · five-player default · $30 cash · automatic 1t per active concession · variable duration · $2/t concessions · 2t dock · 3 European ports · sharper bot port choices.</p>
 <section><label>Players <select id="count"><option>3</option><option>4</option><option selected>5</option></select></label><button onclick="start()">New game</button><button type="button" id="rulesButton" onclick="document.getElementById('rulesDialog').showModal()" aria-haspopup="dialog" aria-controls="rulesDialog">📜 Rules</button><span id="status"></span></section>
 
 <dialog id="rulesDialog" aria-labelledby="rulesTitle">
@@ -102,7 +102,7 @@ small{color:#685b49}.ship{display:inline-block;padding:5px;background:#e8dcc4;ma
    <p>Each loan adds $10 to debt, with cash proceeds of $9 for the first outstanding note, then $8, $7, etc., down to a minimum $1. Borrow at any time and repay a note for $10. Subtract unpaid debt from final cash. Bots avoid speculative early borrowing.</p>
   </div>
   <div class="rules-section"><h3>4. Europe · Manifests and prices</h3>
-   <p>Loaded ships at Europe commit or bluff using face-down markers. A bluff-only ship can retain its cargo. Each port clears all committed cargo at one price, reduced by $1 per 2t unloaded, with partial levels carrying over. European demand raises prices by $1 per round up to $25.</p>
+   <p>Europe has <strong>three trading ports</strong> regardless of player count. In a five-player game they are Liverpool ($9), Hamburg ($13) and Rotterdam ($17), preserving the original highest and lowest starting prices. Loaded ships commit or bluff using face-down markers. A bluff-only ship can retain its cargo. Each port clears all committed cargo at one price, reduced by $1 per 2t unloaded, with partial levels carrying over. European demand raises prices by $1 per round up to $25.</p>
   </div>
   <div class="rules-section"><h3>5. Charter auctions and movement</h3>
    <p>Available ships at Europe are chartered with simultaneous hidden bids, <strong>one bid for each free pawn</strong>. A merchant with two free pawns may bid twice and win two ships. <strong>$0 is a valid bid</strong> that can win an otherwise unclaimed ship; enter -1 to pass a pawn. Bids rank from highest to lowest; equal bids prioritize first pawn bids ahead of second pawn bids, then rotating First Player order. A merchant must have cash to cover their combined bids, but only pays bids that win ships. A player may operate two charter pawns. Ships move at each round's end Europe → South Atlantic → Peru → North Atlantic → Europe, and only trade on rounds following their arrival. <strong>Loaded ships may leave Peru partly filled.</strong> Bot captains assess prospective cargo, competition, cash, European sale value and the cost of delay, and will wait at most one further buying opportunity after taking on guano. Human merchants decide for their own ships.</p>
@@ -116,6 +116,12 @@ small{color:#685b49}.ship{display:inline-block;padding:5px;background:#e8dcc4;ma
 <script>
 const names=['You (Yellow)','Blue','Green','Red','Purple'],colors=['#e5b83c','#5686ba','#4c956c','#c55b53','#926ca5'];
 const ports=['Liverpool','Le Havre','Hamburg','Antwerp','Rotterdam','Bremen'];
+function startingPorts(playerCount){
+ // Keep three ports at all player counts. Preserve the original price
+ // range at 4-5 players instead of accidentally removing the best market.
+ const selected=playerCount>=5?[0,2,4]:playerCount===4?[0,2,3]:[0,1,2];
+ return selected.map(j=>({name:ports[j],price:9+j*2,fill:0}));
+}
 const START_CASH=30;
 const CONCESSION_COST_PER_TONNE=2;
 const DOCK_LIMIT=2;
@@ -134,7 +140,7 @@ function start(){
    stock:0,extractedTotal:0,discardedTotal:0,concessions:[]
   })),
   concessionDeck:deck,removedConcessions:removed,lastProduction:null,
-  boats:fleet(n),markets:ports.slice(0,n).map((name,i)=>({name,price:9+i*2,fill:0})),offers:[],asks:[]
+  boats:fleet(n),markets:startingPorts(n),offers:[],asks:[]
  };
  note('Three concessions are removed unseen. Each merchant must buy one opening concession, then choose a ship.');render();
 }
@@ -571,7 +577,7 @@ return '<section><h2>Shipping Board · Communal Fleet</h2><p>'+(setup?'Opening c
 }
 
 function portHTML(){
-return '<section><h2>European Ports</h2><p>Each price level holds two tonnes. Half-filled levels carry forward; after each round prices recover by $1 (up to $25).</p><div class="port-grid">'+S.markets.map((m,j)=>'<div class="port"><b>'+m.name+'</b><p>$'+m.price+' / tonne</p><small>Current level '+(m.fill?'● ○':'○ ○')+' · '+m.fill+'/2 filled</small><div>'+((S.euro&&S.phase==='europe')?S.euro.tokens.filter(t=>t.dest===j).map(t=>'<span class="marker" style="border-color:'+colors[t.i]+'">'+S.players[t.i].name.split(' ')[0]+' Ship '+t.id+' ?</span>').join(''):'')+'</div></div>').join('')+'</div></section>';
+return '<section><h2>European Ports · '+S.markets.length+' markets</h2><p>Each price level holds two tonnes. Half-filled levels carry forward; after each round prices recover by $1 (up to $25).</p><div class="port-grid">'+S.markets.map((m,j)=>'<div class="port"><b>'+m.name+'</b><p>$'+m.price+' / tonne</p><small>Current level '+(m.fill?'● ○':'○ ○')+' · '+m.fill+'/2 filled</small><div>'+((S.euro&&S.phase==='europe')?S.euro.tokens.filter(t=>t.dest===j).map(t=>'<span class="marker" style="border-color:'+colors[t.i]+'">'+S.players[t.i].name.split(' ')[0]+' Ship '+t.id+' ?</span>').join(''):'')+'</div></div>').join('')+'</div></section>';
 }
 
 function euroUI(){
@@ -795,7 +801,11 @@ if(e.pass===2&&Math.random()<.32){e.cursor++;advanceEurope();return}
 const available=S.markets.map((m,j)=>j).filter(j=>!existing.some(t=>t.dest===j));
 const sorted=available.sort((a,b)=>
 (S.markets[b].price-Math.floor((S.markets[b].fill+boat.cargo)/2))-(S.markets[a].price-Math.floor((S.markets[a].fill+boat.cargo)/2)));
-const dest=sorted[Math.min(sorted.length-1,Math.floor(Math.random()*Math.min(3,sorted.length)))];
+// With three ports, choosing randomly among all of them wastes cargo.
+ // Prefer the best expected payout (70%), but sometimes take second-best
+ // to avoid crowding and preserve uncertainty about rival commitments.
+ const candidates=sorted.slice(0,Math.min(2,sorted.length));
+ const dest=candidates[Math.random()<.7?0:candidates.length-1];
 const type=e.pass===1?(Math.random()<.75?'real':'bluff'):(existing[0].type==='real'?'bluff':'real');
 e.tokens.push({i,k,id:boat.id,dest,type});
 note(S.players[i].name+' '+shipName(boat)+' places a face-down marker at '+S.markets[dest].name);
