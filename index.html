@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Concessions: The Guano Age — v0.10.0</title>
+<title>Concessions: The Guano Age — v0.10.1</title>
 <style>
 body{font:15px Georgia,serif;background:#eee4ce;color:#32291e;max-width:1150px;margin:auto;padding:22px}
 h1,h2{color:#583b22}button,select,input{font:inherit;padding:7px;margin:3px;border:1px solid #947b58;border-radius:4px;background:#fffaf0}
@@ -62,7 +62,7 @@ small{color:#685b49}.ship{display:inline-block;padding:5px;background:#e8dcc4;ma
 @media(max-width:600px){.opening-fleet{grid-template-columns:repeat(2,minmax(0,1fr))}.opening-vessel{padding:7px}.opening-vessel button{font-size:13px}}
 </style>
 <h1>Concessions <small>— The Guano Age</small></h1>
-<p><strong>Version 0.10.0 · Build 042</strong> · 1 human vs 2–4 bots · five-player default · $40 cash · hidden concession draws · automatic 1t per active concession · variable duration · $2/t concessions · 2t dock · 3 European ports · sharper bot port choices.</p>
+<p><strong>Version 0.10.1 · Build 043</strong> · 1 human vs 2–4 bots · five-player default · $40 cash · hidden concession draws · automatic 1t per active concession · variable duration · $2/t concessions · 2t dock · 3 European ports · sharper bot port choices.</p>
 <section><label>Players <select id="count"><option>3</option><option>4</option><option selected>5</option></select></label><button onclick="start()">New game</button><button type="button" id="rulesButton" onclick="document.getElementById('rulesDialog').showModal()" aria-haspopup="dialog" aria-controls="rulesDialog">📜 Rules</button><span id="status"></span></section>
 
 <dialog id="rulesDialog" aria-labelledby="rulesTitle">
@@ -406,7 +406,7 @@ return '<div class="ship-graphic"><div class="ship-hull" style="width:'+(36+b.ca
 }
 
 
-function openingZone(b){return [0,3,2,1,0,3,2,1,0][b.id-1]}
+function openingZone(b){return b.cap===3?0:b.cap===4?3:b.cap===5?2:1}
 
 function openingZoneName(b){return ['Peru — buy in round 1','North Atlantic — Europe in round 2','Europe — depart at round end','South Atlantic — Peru in round 2'][openingZone(b)]}
 
@@ -449,9 +449,9 @@ function completeOpeningSelections(){
 function openingSetupHTML(){
 const order=clockwise(),current=order[S.setupCursor];
 const available=S.boats.filter(b=>b.owner===null).sort((a,b)=>a.cap-b.cap||a.id-b.id);
-return '<section class="charterbox"><h2>Opening voyage · Place your first pawn</h2><p>In First Player order, every merchant selects exactly one vessel for their first charter <b>at no cost</b>. The second pawn stays free. Once everyone has chosen, the entire fleet is placed along the route with mixed capacities.</p>'+
+return '<section class="charterbox"><h2>Opening voyage · Place your first pawn</h2><p>In First Player order, every merchant selects exactly one vessel for their first charter <b>at no cost</b>. The second pawn stays free. Once everyone has chosen, the entire fleet is placed along the route by ship size.</p>'+
 '<div class="turnbox"><b>'+S.players[current].name+' chooses</b> · '+(S.setupCursor+1)+' of '+S.players.length+
-'<p>Ship sizes are mixed across the four regions; each vessel shows its starting location.</p></div>'+
+'<p>3t vessels begin in <b>Peru</b>; 4t in the <b>South Atlantic</b>; 5t in <b>Europe</b>; 6t in the <b>North Atlantic</b>.</p></div>'+
 '<div class="opening-fleet">'+available.map(b=>'<div class="opening-vessel">'+shipIllustration(b)+'<p><small>'+openingZoneName(b)+'</small></p>'+
 (current===0?'<button onclick="chooseOpeningShip('+b.id+')">Place first pawn here</button>':'')+'</div>').join('')+'</div></section>';
 }
