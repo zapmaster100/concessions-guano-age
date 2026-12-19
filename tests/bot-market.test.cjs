@@ -14,7 +14,9 @@ function game(n=5,opts={}){
  const g={state:runtime.getState(),eval:runtime.evalCode,elements,alerts};
  if(opts.setup!==false){
   assert.equal(g.state.phase,'setupConcessions');
-  const c=g.state.concessionDeck.find(x=>x.qty===(opts.concessionSize||5))||g.state.concessionDeck[0];
+  g.eval('drawConcessionOffer()');
+  const offered=g.state.concessionOffer.choices;
+  const c=offered.find(x=>x.qty===(opts.concessionSize||5))||offered[0];
   g.eval('buyConcession('+c.id+')');
   assert.equal(g.state.phase,'setupShips');
   const b=g.state.boats.find(x=>x.cap===(opts.shipSize||3));
@@ -48,7 +50,7 @@ function assertInvariants(g){
   assert.ok(p.cash>=0);assert.ok(p.debt>=0);assert.ok(p.stock>=0);
   for(const c of p.concessions){assert.ok(c.remaining>=0&&c.remaining<=c.qty);ids.push(c.id);}
  }
- ids.push(...s.concessionDeck.map(x=>x.id),...s.removedConcessions.map(x=>x.id));
+ ids.push(...s.concessionDeck.map(x=>x.id),...s.concessionDiscards.map(x=>x.id),...(s.concessionOffer?[...s.concessionOffer.skipped,...s.concessionOffer.choices].map(x=>x.id):[]),...s.removedConcessions.map(x=>x.id));
  assert.equal(ids.length,21);assert.equal(new Set(ids).size,21);
  assertFleet(g,s.players.length);
 }
@@ -135,10 +137,11 @@ test('Peru buyer pays bid while seller receives only ask',()=>{
  const g=game(3),s=g.state,b=ship(g,3);
  b.owner=1;b.pawn=0;b.zone=0;b.cargo=0;
  s.players[1].cash=100;s.players[0].stock=3;
+ const sellerBefore=s.players[0].cash;
  s.market={asks:[{i:0,price:4,left:3}],bids:[{i:1,id:b.id,price:9}],cursor:0,sales:0,history:[]};
  s.phase='marketResolve';g.eval('marketAll()');
  assert.equal(s.players[1].cash,73);assert.equal(b.cargo,3);
- assert.equal(s.players[0].cash,32);
+ assert.equal(s.players[0].cash,sellerBefore+12);
  assert.equal(s.bankSpreadTotal,15);
 });
 
@@ -186,7 +189,7 @@ test('complete games end from concession depletion plus two final sea moves',()=
   advanceUntil(g,'end',1200);
   assert.equal(g.state.phase,'end');
   assert.ok(g.state.round>=6);
-  assert.ok(g.state.closingReason==='no active concessions remain'||g.state.closingReason.startsWith('concession deck exhausted with '));
+  assert.ok(g.state.closingReason==='no active concessions remain'||g.state.closingReason.startsWith('all concession cards purchased'));
   assert.ok(g.state.exhausted&&g.state.docksClosed);
   assertFleet(g,n);assertInvariants(g);
   assert.ok(g.state.round>=5);
@@ -249,12 +252,15 @@ test('all nine ships in five-player fleet have balanced hulls and capacity 40 to
 });
 test('opening setup legend identifies North Atlantic start for six-tonne ships',()=>{
  const g=game(5,{setup:false});
- g.eval('buyConcession('+g.state.concessionDeck[0].id+')');
+ g.eval('drawConcessionOffer()');
+ const c=g.state.concessionOffer.choices[0];
+ g.eval('buyConcession('+c.id+')');
  assert.equal(g.state.phase,'setupShips');
  assert.match(g.elements.app.innerHTML,/6t in the <b>North Atlantic<\/b>/);
 });
-test('Build 036 retains the progressive loan interface',()=>{
- assert.match(html,/Build 036/);
+
+test('Build 037 retains the progressive loan interface',()=>{
+ assert.match(html,/Build 037/);
  assert.match(html,/Bank of Peru · Loans/);
  assert.match(html,/\$9 for the first outstanding note, then \$8, \$7/);
  const g=game(5);
@@ -330,10 +336,10 @@ test('bank loan cash can fund a charter bid by bots that have no cash',()=>{
  assert.ok(p.loans>=1);assert.ok(p.cash>=9);
 });
 
-test('new game starts each of five merchants with 30 dollars',()=>{
+test('new game starts each merchant with 40 dollars',()=>{
  const g=game(5,{setup:false});
  assert.equal(g.state.players.length,5);
- for(const p of g.state.players)assert.equal(p.cash,30);
+ for(const p of g.state.players)assert.equal(p.cash,40);
 });
 test('bank remains available during Peru, charter, Europe, sail, and setup',()=>{
  for(const phase of ['setupShips','peru','charter','charterReveal','europe','sail','concessionMarket']){
@@ -430,16 +436,17 @@ test('two tonnes may be retained between rounds with no dock storage charge',()=
  g.eval('marketAll()');
  assert.equal(p.stock,2);assert.equal(p.discardedTotal,0);
 });
-test('empty concession deck and one active concession per player closes Peru',()=>{
+test('five active concessions never trigger the old premature end',()=>{
  const g=game(5),s=g.state;
- s.concessionDeck=[];
+ s.concessionDeck=[];s.concessionDiscards=[];
  s.players.forEach(p=>p.concessions.forEach(c=>c.remaining=3));
  assert.equal(g.eval('activeConcessionCount()'),5);
+ assert.equal(g.eval('concessionEndReason()'),null);
  s.phase='marketResolve';s.market={asks:[],bids:[],sales:0,cursor:0,history:[]};
  g.eval('marketAll()');
- assert.equal(s.exhausted,true);assert.equal(s.docksClosed,true);assert.equal(s.finalMoves,2);
- assert.match(s.closingReason,/deck exhausted/);
+ assert.equal(s.exhausted,false);assert.equal(s.docksClosed,false);
 });
+
 test('deck may have cards but no active concessions still closes Peru',()=>{
  const g=game(5),s=g.state;
  assert.ok(s.concessionDeck.length);
@@ -459,20 +466,25 @@ test('cargo loaded at Peru in round twelve reaches final European market',()=>{
  assert.equal(b.zone,2);assert.equal(s.round,14);assert.equal(s.finalSalePending,true);
 });
 
-test('Build 030 restores mandatory opening concession purchase before ship setup',()=>{
+test('opening purchase requires reveal and uses all twenty-one concession cards',()=>{
  const g=game(5,{setup:false}),s=g.state;
  assert.equal(s.phase,'setupConcessions');
- assert.ok(s.players.every(p=>p.concessions.length===0&&p.cash===30));
- assert.equal(s.concessionDeck.length,18);assert.equal(s.removedConcessions.length,3);
- assert.match(g.elements.app.innerHTML,/must buy one concession/);
+ assert.ok(s.players.every(p=>p.concessions.length===0&&p.cash===40));
+ assert.equal(s.concessionDeck.length,21);assert.equal(s.concessionDiscards.length,0);
+ assert.equal(s.removedConcessions.length,0);
+ assert.match(g.elements.app.innerHTML,/must buy one opening concession/);
  g.eval('chooseOpeningShip('+s.boats[0].id+')');
  assert.equal(s.phase,'setupConcessions');
- const c=s.concessionDeck[0];
+ g.eval('drawConcessionOffer()');
+ assert.equal(s.concessionOffer.skipped.length,3);
+ assert.equal(s.concessionOffer.choices.length,3);
+ const c=s.concessionOffer.choices[0];
  g.eval('buyConcession('+c.id+')');
  assert.equal(s.phase,'setupShips');
- assert.equal(s.players[0].cash,30-2*c.qty);
+ assert.equal(s.players[0].cash,40-2*c.qty);
  assert.ok(s.players.every(p=>p.concessions.length===1));
 });
+
 test('opening concessions each produce one tonne automatically in round one',()=>{
  const g=game(5),s=g.state;
  assert.equal(s.phase,'peru');
@@ -498,21 +510,21 @@ test('concessions have no special final round production change',()=>{
  assert.equal(c.remaining,0);
  assert.match(g.elements.app.innerHTML,/concession-card turned/);
 });
-test('all active concessions produce simultaneously, no cap',()=>{
+test('any number of owned active concessions produce simultaneously',()=>{
  const g=game(5),s=g.state,p=s.players[0];
- s.phase='concessionMarket';s.purchaseCursor=0;s.firstPlayer=0;p.cash=200;
- const ids=s.concessionDeck.slice(0,5).map(c=>c.id);
- ids.forEach(id=>g.eval('buyConcession('+id+')'));
+ p.concessions.push(...[101,102,103,104,105].map(id=>({id,qty:3,remaining:3,fee:6})));
  assert.equal(p.concessions.length,6);
  const before=p.stock;
  g.eval('automaticProduction()');
  assert.equal(p.stock,before+6);
  assert.equal(s.lastProduction.byPlayer[0],6);
 });
+
 test('concessions bought after Peru market begin producing next round',()=>{
  const g=game(5),s=g.state,p=s.players[0];
  s.phase='concessionMarket';s.purchaseCursor=0;s.firstPlayer=0;
- const card=s.concessionDeck[0],old=p.stock;
+ const old=p.stock;
+ g.eval('drawConcessionOffer()');const card=s.concessionOffer.choices[0];
  g.eval('buyConcession('+card.id+')');
  assert.equal(p.stock,old);
  assert.equal(p.concessions.at(-1).remaining,card.qty);
@@ -520,16 +532,21 @@ test('concessions bought after Peru market begin producing next round',()=>{
  assert.equal(p.stock,old+2);
  assert.equal(p.concessions.at(-1).remaining,card.qty-1);
 });
-test('there is no ownership limit, and buying additional cards is optional',()=>{
- const g=game(5),s=g.state,p=s.players[0];
- s.phase='concessionMarket';s.purchaseCursor=0;s.firstPlayer=0;p.cash=300;
- const available=s.concessionDeck.map(c=>c.id);
- available.forEach(id=>g.eval('buyConcession('+id+')'));
- assert.equal(p.concessions.length,1+available.length);
- assert.equal(s.concessionDeck.length,0);
- g.eval('finishConcessionPurchases()');
- assert.notEqual(s.phase,'concessionMarket');
+
+test('only one concession is purchased each visit but repeated visits have no ownership cap',()=>{
+ const g=game(5),s=g.state,p=s.players[0];p.cash=300;
+ for(let visit=0;visit<5;visit++){
+  s.phase='concessionMarket';s.purchaseCursor=0;s.firstPlayer=0;
+  g.eval('drawConcessionOffer()');
+  const id=s.concessionOffer.choices[0].id,before=p.concessions.length;
+  g.eval('buyConcession('+id+')');
+  assert.equal(p.concessions.length,before+1);
+  g.eval('buyConcession('+id+')');
+  assert.equal(p.concessions.length,before+1);
+ }
+ assert.equal(p.concessions.length,6);
 });
+
 test('no forced concession replacement after depletion',()=>{
  const g=game(5),s=g.state;
  s.players[0].concessions.forEach(c=>c.remaining=0);
@@ -579,19 +596,20 @@ test('concession purchases are forbidden after Peru docks close',()=>{
  g.eval('buyConcession('+id+')');
  assert.equal(s.players[0].concessions.length,count);
 });
-test('all purchases pay listed fee and leave no additional bank loans',()=>{
+test('a concession purchase requires enough actual cash and does not borrow automatically',()=>{
  const g=game(5),s=g.state,p=s.players[0];
  s.phase='concessionMarket';s.purchaseCursor=0;s.firstPlayer=0;p.cash=0;
- const id=s.concessionDeck[0].id;
+ g.eval('drawConcessionOffer()');
+ const c=s.concessionOffer.choices[0],id=c.id;
  g.eval('buyConcession('+id+')');
- assert.equal(p.concessions.length,1);
- assert.equal(p.loans,0);
- g.eval('takeLoan(0)');
+ assert.equal(p.concessions.length,1);assert.equal(p.loans,0);
+ while(p.cash<c.fee)g.eval('takeLoan(0)');
+ const loans=p.loans,before=p.cash;
  g.eval('buyConcession('+id+')');
  assert.equal(p.concessions.length,2);
- assert.equal(p.loans,1);
+ assert.equal(p.loans,loans);
+ assert.equal(p.cash,before-c.fee);
 });
-
 
 test('six-tonne ship continues buying at $8 from a second seller after first has one tonne',()=>{
  const g=game(5),s=g.state;
@@ -814,13 +832,15 @@ test('loaded bot cannot wait a second buying opportunity in Peru',()=>{
  s.phase='sail';g.eval('sail()');
  assert.equal(b.zone,1);assert.equal(b.peruWait,0);
 });
-test('a loaded bot departs when only one active concession is left in empty deck',()=>{
- const g=game(5),s=g.state;
- const b=s.boats.find(b=>b.owner===1);b.zone=0;b.cargo=1;b.peruWait=0;
- s.concessionDeck=[];s.players.forEach(p=>{p.stock=2;p.concessions.forEach(c=>c.remaining=0)});
+test('a loaded bot departs near the true final concession rather than arbitrary deck reshuffle',()=>{
+ const g=game(5),s=g.state,b=s.boats.find(b=>b.owner===1);
+ b.zone=0;b.cargo=1;b.peruWait=0;
+ s.concessionDeck=[];s.concessionDiscards=[];
+ s.players.forEach(p=>{p.stock=2;p.concessions.forEach(c=>c.remaining=0)});
  s.players[0].concessions[0].remaining=2;s.round=17;s.players[1].cash=100;
  assert.equal(g.eval('botShouldDepartPeru(S.boats.find(b=>b.id==='+b.id+'))'),true);
 });
+
 test('empty bot ships can remain at Peru and cannot depart without cargo',()=>{
  const g=game(5),s=g.state;
  const b=s.boats.find(b=>b.owner===1);b.zone=0;b.cargo=0;b.peruWait=0;
@@ -849,8 +869,8 @@ test('chartering a new boat resets its previous voyage waiting counter',()=>{
  assert.equal(b.peruWait,0);
 });
 
-test('Build 036 documents that bot departures weigh delay and potential cargo',()=>{
- assert.match(html,/Build 036/);
+test('Build 037 documents that bot departures weigh delay and potential cargo',()=>{
+ assert.match(html,/Build 037/);
  assert.match(html,/Bot captains assess prospective cargo, competition, cash, European sale value/);
  assert.match(html,/Human merchants decide for their own ships/);
 });
@@ -995,44 +1015,50 @@ test('bank spread amount is displayed during Peru market resolution',()=>{
 
 test('a concession costs two dollars per tonne of lifetime extraction',()=>{
  const g=game(5,{setup:false}),s=g.state;
- for(const c of [...s.concessionDeck,...s.removedConcessions])
-  assert.equal(c.fee,2*c.qty);
- const card=s.concessionDeck[0],before=s.players[0].cash;
+ for(const c of s.concessionDeck)assert.equal(c.fee,2*c.qty);
+ g.eval('drawConcessionOffer()');
+ const card=s.concessionOffer.choices[0],before=s.players[0].cash;
  g.eval('buyConcession('+card.id+')');
  assert.equal(s.players[0].cash,before-2*card.qty);
  assert.equal(s.players[0].concessions[0].fee,2*card.qty);
 });
+
 test('all six initial players are not possible, but all five have affordable mandatory concessions',()=>{
  const g=game(5);
  assert.equal(g.state.players.length,5);
  assert.equal(g.state.players.every(p=>p.concessions.length===1),true);
  assert.ok(g.state.players.every(p=>p.cash>=18));
 });
-test('no end while deck is empty and more than one active concession per player remains',()=>{
+test('all cards purchased with multiple active concessions still allows trading',()=>{
  const g=game(5),s=g.state;
- s.concessionDeck=[];s.players.forEach(p=>p.concessions.forEach(c=>c.remaining=3));
+ s.concessionDeck=[];s.concessionDiscards=[];
+ s.players.forEach(p=>p.concessions.forEach(c=>c.remaining=3));
  s.players[0].concessions.push({id:999,qty:3,remaining:3,fee:6});
  s.phase='marketResolve';s.market={asks:[],bids:[],sales:0,cursor:0,history:[]};
  g.eval('marketAll()');
- assert.equal(s.docksClosed,false);
- assert.equal(s.exhausted,false);
+ assert.equal(s.docksClosed,false);assert.equal(s.exhausted,false);
 });
-test('purchasing last concession can avoid closure until active count declines to player count',()=>{
+
+test('buying the final concession does not end the age until just one remains active',()=>{
  const g=game(3),s=g.state;
  s.players.forEach(p=>p.concessions.forEach(c=>c.remaining=4));
- s.concessionDeck=[{id:987,qty:3,fee:6}];
- s.phase='concessionMarket';s.purchaseCursor=0;s.firstPlayer=0;s.players[0].cash=30;
+ s.concessionDeck=[{id:987,qty:3,fee:6}];s.concessionDiscards=[];
+ s.phase='concessionMarket';s.purchaseCursor=0;s.firstPlayer=0;s.players[0].cash=40;
+ g.eval('drawConcessionOffer()');
+ assert.equal(s.concessionOffer.choices.length,1);
  g.eval('buyConcession(987)');
- g.eval('finishConcessionPurchases()');
- assert.equal(s.concessionDeck.length,0);
+ assert.equal(g.eval('unownedConcessionCount()'),0);
  assert.equal(g.eval('activeConcessionCount()'),4);
  assert.equal(s.docksClosed,false);
  s.players[0].concessions[0].remaining=0;
+ s.players[1].concessions[0].remaining=0;
+ s.players[2].concessions[0].remaining=0;
  s.phase='marketResolve';s.market={asks:[],bids:[],sales:0,cursor:0,history:[]};
  g.eval('marketAll()');
  assert.equal(s.docksClosed,true);
- assert.equal(g.eval('activeConcessionCount()'),3);
+ assert.equal(g.eval('activeConcessionCount()'),1);
 });
+
 test('end is not triggered while one active concession remains if deck is not empty',()=>{
  const g=game(5),s=g.state;
  s.players.forEach(p=>p.concessions.forEach(c=>c.remaining=0));
@@ -1061,46 +1087,44 @@ test('closing condition preserves two movements and final European selling windo
  assert.equal(b.zone,2);assert.equal(s.finalSalePending,true);
 });
 
-test('concession clock shows active cards, remaining deck, and the closing rule',()=>{
- const g=game(5),s=g.state;
- const app=g.elements.app.innerHTML;
+test('concession clock shows draw and discard counts without revealing deck cards',()=>{
+ const g=game(5),s=g.state,app=g.elements.app.innerHTML;
  assert.match(app,/Concession clock:/);
- assert.match(app,new RegExp(s.concessionDeck.length+' cards available'));
+ assert.match(app,new RegExp(s.concessionDeck.length+' in draw pile'));
  assert.match(app,/two final ship movements and the last European sale/);
+ assert.doesNotMatch(app,/cards available/);
 });
 
-test('endgame threshold is exactly one active concession per merchant, independent of ownership',()=>{
+test('endgame condition is one total active concession, never one per merchant',()=>{
  for(const n of [3,4,5]){
-  const g=game(n),s=g.state;
-  s.concessionDeck=[];
+  const g=game(n),s=g.state;s.concessionDeck=[];s.concessionDiscards=[];
   s.players.forEach(p=>p.concessions.forEach(c=>c.remaining=4));
-  assert.equal(g.eval('activeConcessionCount()'),n);
-  assert.match(g.eval('concessionEndReason()'),/deck exhausted/);
-  s.players[0].concessions.push({id:555,qty:4,remaining:4,fee:8});
-  assert.equal(g.eval('activeConcessionCount()'),n+1);
   assert.equal(g.eval('concessionEndReason()'),null);
+  for(let i=1;i<n;i++)s.players[i].concessions[0].remaining=0;
+  assert.match(g.eval('concessionEndReason()'),/only one active/);
  }
 });
-test('empty deck with declining concession production closes before a scrap-only Peru auction',()=>{
- const g=game(5),s=g.state;
- s.concessionDeck=[];
- s.players.forEach(p=>p.concessions.forEach(c=>c.remaining=2));
+
+test('all cards bought, but two active concessions remain, does not end prematurely',()=>{
+ const g=game(5),s=g.state;s.concessionDeck=[];s.concessionDiscards=[];
+ s.players.forEach(p=>p.concessions.forEach(c=>c.remaining=0));
+ s.players[0].concessions[0].remaining=2;s.players[1].concessions[0].remaining=2;
  s.phase='marketResolve';s.market={asks:[],bids:[],sales:0,cursor:0,history:[]};
  g.eval('marketAll()');
- assert.equal(s.docksClosed,true);
- assert.equal(s.finalMoves,2);
+ assert.equal(s.docksClosed,false);
+ assert.equal(g.eval('activeConcessionCount()'),2);
 });
-test('late speculative bot charters are declined when empty deck approaches its end condition',()=>{
+
+test('late speculative bot charters are declined when no unowned concessions remain',()=>{
  const g=game(5),s=g.state,ships=s.boats.filter(b=>b.owner===null&&b.zone===2);
  assert.ok(ships.length);
- s.concessionDeck=[];
+ s.concessionDeck=[];s.concessionDiscards=[];
  s.players.forEach(p=>p.concessions.forEach(c=>c.remaining=2));
- s.players[0].concessions.push({id:800,qty:3,remaining:3,fee:6});
- const botsBefore=s.players.map(p=>p.cash);
+ const money=s.players.map(p=>p.cash);
  assert.equal(g.eval('botCharterBid(1,S.boats.filter(b=>b.owner===null&&b.zone===2))'),-1);
- assert.deepEqual(g.eval('botCharterBids(1,S.boats.filter(b=>b.owner===null&&b.zone===2))'),[-1]);
- assert.deepEqual(s.players.map(p=>p.cash),botsBefore);
+ assert.deepEqual(s.players.map(p=>p.cash),money);
 });
+
 test('bots can still charter normally when concession cards remain available',()=>{
  const g=game(5),s=g.state;
  const ships=s.boats.filter(b=>b.owner===null&&b.zone===2);
@@ -1108,16 +1132,20 @@ test('bots can still charter normally when concession cards remain available',()
  const result=g.eval('botCharterBid(1,S.boats.filter(b=>b.owner===null&&b.zone===2))');
  assert.ok(result>=0);
 });
-test('late loaded bot ships depart Peru before the concession clock runs out',()=>{
+test('late loaded bot ships depart when production is virtually exhausted',()=>{
  const g=game(5),s=g.state,b=s.boats.find(b=>b.owner===1);
- b.zone=0;b.cargo=1;b.peruWait=0;s.concessionDeck=[];
- s.players.forEach(p=>p.concessions.forEach(c=>c.remaining=2));
+ b.zone=0;b.cargo=1;b.peruWait=0;
+ s.concessionDeck=[];s.concessionDiscards=[];
+ s.players.forEach(p=>p.concessions.forEach(c=>c.remaining=0));
+ s.players[0].concessions[0].remaining=2;
  assert.equal(g.eval('botShouldDepartPeru(S.boats.find(b=>b.id==='+b.id+'))'),true);
 });
-test('rules communicate earlier closure and bot charter restraint',()=>{
- assert.match(html,/one per merchant or fewer/);
- assert.match(html,/Bot merchants also avoid new charters/);
- assert.match(html,/Build 036/);
+
+test('rules communicate hidden recycling and the correct closure trigger',()=>{
+ assert.match(html,/every concession has been purchased and only one active concession remains/);
+ assert.match(html,/Bot merchants avoid new charters/);
+ assert.match(html,/new draw deck whenever the draw deck runs out/);
+ assert.match(html,/Build 037/);
 });
 
 test('exactly three European ports are present for every player count',()=>{
@@ -1172,7 +1200,7 @@ test('multiple ships choosing the same port reduce both ships common clearing pr
 test('port selection rules communicate density adjustment',()=>{
  assert.match(html,/three trading ports/);
  assert.match(html,/Liverpool \(\$9\), Hamburg \(\$13\) and Rotterdam \(\$17\)/);
- assert.match(html,/Build 036/);
+ assert.match(html,/Build 037/);
 });
 
 test('bots do not put a first European manifest at the clearly lowest paying port',()=>{
@@ -1186,4 +1214,105 @@ test('bots do not put a first European manifest at the clearly lowest paying por
   g.eval('botPlace(1,0)');
   assert.ok([1,2].includes(s.euro.tokens[0].dest));
  }
+});
+
+test('when two draw cards remain skip both, reshuffle all discards including them, then skip a third and offer three',()=>{
+ const g=game(5),s=g.state;
+ s.phase='concessionMarket';s.purchaseCursor=0;s.firstPlayer=0;
+ const pool=[...s.concessionDeck,...s.concessionDiscards],top=pool.slice(0,2);
+ assert.ok(pool.length>=8);
+ s.concessionDeck=top.slice();s.concessionDiscards=pool.slice(2);
+ const before=g.eval('unownedConcessionCount()');
+ g.eval('drawConcessionOffer()');
+ assert.equal(s.concessionOffer.skipped.length,3);
+ assert.deepEqual(s.concessionOffer.skipped.slice(0,2),top.slice().reverse().map(c=>c.id));
+ assert.equal(s.concessionOffer.choices.length,3);
+ assert.equal(g.eval('unownedConcessionCount()'),before);
+ assert.match(g.elements.log.textContent,/shuffles its discard pile/);
+});
+
+test('with four total concession cards, discard three and offer only the fourth',()=>{
+ const g=game(5),s=g.state;
+ s.phase='concessionMarket';s.purchaseCursor=0;s.firstPlayer=0;
+ const pool=[...s.concessionDeck,...s.concessionDiscards],four=pool.slice(0,4);
+ s.concessionDeck=four.slice();s.concessionDiscards=[];
+ g.eval('drawConcessionOffer()');
+ assert.equal(s.concessionOffer.skipped.length,3);
+ assert.equal(s.concessionOffer.choices.length,1);
+ assert.equal(s.concessionOffer.choices[0].id,four[0].id);
+ const selected=s.concessionOffer.choices[0],previous=s.players[0].concessions.length;
+ assert.equal(g.eval('resolveConcessionOffer(0,'+selected.id+')'),true);
+ assert.equal(s.players[0].concessions.length,previous+1);
+ assert.equal(g.eval('unownedConcessionCount()'),3);
+ assert.deepEqual([...s.concessionDiscards.map(c=>c.id)].sort((a,b)=>a-b),four.slice(1).map(c=>c.id).sort((a,b)=>a-b));
+});
+test('mid-skip reshuffling includes the cards discarded earlier in the same turn',()=>{
+ const g=game(5),s=g.state;s.phase='concessionMarket';s.purchaseCursor=0;s.firstPlayer=0;
+ const pool=[...s.concessionDeck,...s.concessionDiscards];
+ s.concessionDeck=pool.slice(0,2);s.concessionDiscards=pool.slice(2);
+ g.eval('shuffleConcessions=cards=>cards');
+ g.eval('drawConcessionOffer()');
+ const firstSkipped=s.concessionOffer.skipped[0],secondSkipped=s.concessionOffer.skipped[1];
+ assert.ok(firstSkipped&&secondSkipped);
+ // With unshuffled piles the first newly discarded card is reached when
+ // continuing the skips; this proves it entered the reshuffled pile.
+ assert.equal(s.concessionOffer.skipped[2],secondSkipped);
+ const offerIDs=s.concessionOffer.choices.map(c=>c.id);
+ assert.ok(offerIDs.includes(firstSkipped));
+});
+
+test('declining an offer returns all six cards to discards without acquiring a concession',()=>{
+ const g=game(5),s=g.state,p=s.players[0];s.phase='concessionMarket';s.purchaseCursor=0;s.firstPlayer=0;
+ g.eval('drawConcessionOffer()');
+ const chosen=s.concessionOffer.skipped.length+s.concessionOffer.choices.length;
+ const cards=p.concessions.length,before=g.eval('unownedConcessionCount()');
+ assert.equal(g.eval('resolveConcessionOffer(0,null)'),true);
+ assert.equal(p.concessions.length,cards);
+ assert.equal(g.eval('unownedConcessionCount()'),before);
+ assert.ok(s.concessionDiscards.length>=chosen);
+});
+test('card outside the revealed three cannot be purchased',()=>{
+ const g=game(5),s=g.state,p=s.players[0];s.phase='concessionMarket';s.purchaseCursor=0;s.firstPlayer=0;
+ g.eval('drawConcessionOffer()');
+ const outside=s.concessionDeck[0]||s.concessionDiscards[0]||s.concessionOffer.skipped[0];
+ const before=p.concessions.length;
+ g.eval('buyConcession('+outside.id+')');
+ assert.equal(p.concessions.length,before);
+ assert.equal(s.concessionOffer.choices.length,3);
+});
+test('all twenty-one cards remain in circulation until purchased, even across many reshuffles',()=>{
+ const g=game(5),s=g.state,p=s.players[0];p.cash=500;
+ let bought=0;
+ while(g.eval('unownedConcessionCount()')>0){
+  s.phase='concessionMarket';s.purchaseCursor=0;s.firstPlayer=0;
+  g.eval('drawConcessionOffer()');
+  assert.ok(s.concessionOffer&&s.concessionOffer.choices.length);
+  const pick=s.concessionOffer.choices[0].id;
+  assert.equal(g.eval('resolveConcessionOffer(0,'+pick+')'),true);
+  bought++;
+  assert.ok(bought<=21);
+ }
+ assert.equal(bought,16);
+ assert.equal(g.eval('unownedConcessionCount()'),0);
+ assert.equal(s.players.reduce((z,p)=>z+p.concessions.length,0),21);
+ const ids=s.players.flatMap(p=>p.concessions.map(c=>c.id));
+ assert.equal(new Set(ids).size,21);
+ assert.equal(s.concessionDiscards.length,0);
+});
+test('an empty draw pile with cards in the discard pile never triggers the end condition',()=>{
+ const g=game(5),s=g.state;
+ s.concessionDiscards.push(...s.concessionDeck.splice(0));
+ s.players.forEach(p=>p.concessions.forEach(c=>c.remaining=0));
+ s.players[0].concessions[0].remaining=1;
+ assert.ok(s.concessionDiscards.length>0);
+ assert.equal(g.eval('unownedConcessionCount()')>0,true);
+ assert.equal(g.eval('concessionEndReason()'),null);
+});
+test('the opening acquisition is mandatory and cannot be passed before drawing',()=>{
+ const g=game(5,{setup:false}),s=g.state;
+ g.eval('finishConcessionPurchases()');
+ assert.equal(s.phase,'setupConcessions');
+ g.eval('drawConcessionOffer()');
+ assert.equal(s.concessionOffer.i,0);
+ assert.equal(s.concessionOffer.choices.length,3);
 });
