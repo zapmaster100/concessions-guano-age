@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Concessions: The Guano Age — v0.9.3</title>
+<title>Concessions: The Guano Age — v0.9.4</title>
 <style>
 body{font:15px Georgia,serif;background:#eee4ce;color:#32291e;max-width:1150px;margin:auto;padding:22px}
 h1,h2{color:#583b22}button,select,input{font:inherit;padding:7px;margin:3px;border:1px solid #947b58;border-radius:4px;background:#fffaf0}
@@ -62,7 +62,7 @@ small{color:#685b49}.ship{display:inline-block;padding:5px;background:#e8dcc4;ma
 @media(max-width:600px){.opening-fleet{grid-template-columns:repeat(2,minmax(0,1fr))}.opening-vessel{padding:7px}.opening-vessel button{font-size:13px}}
 </style>
 <h1>Concessions <small>— The Guano Age</small></h1>
-<p><strong>Version 0.9.3 · Build 040</strong> · 1 human vs 2–4 bots · five-player default · $40 cash · hidden concession draws · automatic 1t per active concession · variable duration · $2/t concessions · 2t dock · 3 European ports · sharper bot port choices.</p>
+<p><strong>Version 0.9.4 · Build 041</strong> · 1 human vs 2–4 bots · five-player default · $40 cash · hidden concession draws · automatic 1t per active concession · variable duration · $2/t concessions · 2t dock · 3 European ports · sharper bot port choices.</p>
 <section><label>Players <select id="count"><option>3</option><option>4</option><option selected>5</option></select></label><button onclick="start()">New game</button><button type="button" id="rulesButton" onclick="document.getElementById('rulesDialog').showModal()" aria-haspopup="dialog" aria-controls="rulesDialog">📜 Rules</button><span id="status"></span></section>
 
 <dialog id="rulesDialog" aria-labelledby="rulesTitle">
@@ -465,29 +465,35 @@ function beginCharter(after){
  S.auction={queue,after,bids:null,ranked:null,cursor:0,picks:[]};S.phase='charter';render();
 }
 
-function botCharterBid(i,ships){
- if(freePawns(i)<=0||!ships.length)return -1;
- // Charters from Europe take two movements to Peru, then another two
- // to return to Europe. Avoid voyages that will not find production.
- if(S.concessionDeckClosed){
-  const active=activeConcessionCount();
-  const horizon=Math.max(0,...S.players.flatMap(p=>p.concessions.map(c=>c.remaining)));
-  if(active<=S.players.length+2||horizon<=3)return -1;
- }
- const largest=ships.reduce((best,ship)=>ship.cap>best.cap?ship:best);
- const p=S.players[i],best=Math.max(...S.markets.map(m=>Math.max(1,m.price-Math.floor((m.fill+largest.cap)/2))));
- const expectedPayout=Math.max(1,best-2);
- const projectedSupply=S.players.reduce((sum,p)=>sum+Math.min(DOCK_LIMIT,p.stock)+p.concessions.filter(c=>c.remaining>=2).length,0);
- const competingSpace=S.boats.filter(b=>b.owner!==null&&b.zone!==1&&!(b.zone===2&&b.cargo>0)).reduce((sum,b)=>sum+Math.max(0,b.cap-b.cargo),0);
- const expectedLoad=Math.min(largest.cap,Math.floor(projectedSupply*largest.cap/Math.max(largest.cap,competingSpace+largest.cap)));
- if(expectedLoad<1)return -1;
- const possibleProfit=Math.max(0,(expectedPayout-6-Math.max(2,Math.ceil(expectedPayout*.2)))*expectedLoad);
- if(p.hasEuropeanSale&&p.cash<16&&(p.loans||0)<5)botFinance(i,16,5,2);
- const available=Math.max(0,p.cash-9);
- let bid=Math.min(available,Math.floor(possibleProfit*.45));
- if(p.cash<8)bid=0;
- return Math.max(0,Math.floor(bid));
+function botCharterValues(i,ships){
+ const p=S.players[i],active=activeConcessionCount();
+ const supply=S.players.reduce((sum,q)=>sum+Math.min(DOCK_LIMIT,q.stock)*.5+q.concessions.filter(c=>c.remaining>=2).length,0);
+ const capacity=S.boats.filter(b=>b.owner!==null&&(b.zone===0||b.zone===3||b.zone===2&&b.cargo===0)).reduce((sum,b)=>sum+Math.max(0,b.cap-b.cargo),0);
+ const competitors=S.players.filter((q,j)=>j!==i&&freePawns(j)>0).length;
+ return ships.map(b=>{
+  const load=Math.min(b.cap,Math.max(1,b.cap*supply/Math.max(b.cap,capacity*.55+b.cap+Math.min(competitors,ships.length-1)*2)));
+  const prices=S.markets.map(m=>Math.max(1,m.price+1-Math.floor((m.fill+load)/2))).sort((a,b)=>b-a);
+  const payout=.7*prices[0]+.3*(prices[1]??prices[0]);
+  const cargoPrice=Math.max(4,Math.min(10,payout*.55));
+  return {id:b.id,load,cargoPrice,profit:Math.max(0,load*(payout-cargoPrice))};
+ }).sort((a,b)=>b.profit-a.profit);
 }
+function botCharterBid(i,ships){
+ if(!freePawns(i)||!ships.length)return -1;
+ const horizon=Math.max(0,...S.players.flatMap(p=>p.concessions.map(c=>c.remaining)));
+ if(S.concessionDeckClosed&&horizon<=2)return -1;
+ const p=S.players[i],values=botCharterValues(i,ships),best=values[0];
+ if(best.profit<2)return -1;
+ const rivals=S.players.filter((q,j)=>j!==i&&freePawns(j)>0).length;
+ const scarcity=Math.min(1,rivals/ships.length);
+ const advantage=best.profit-values[values.length-1].profit;
+ const idle=ownedShips(i).length===0;
+ const reserve=Math.max(9,Math.ceil(best.load*best.cargoPrice));
+ if(p.hasEuropeanSale&&p.cash<reserve&&(p.loans||0)<5)botFinance(i,reserve,5,2);
+ const fraction=.22+.23*scarcity+(idle?.12:0)+Math.random()*.13;
+ return Math.max(0,Math.min(Math.floor(p.cash-reserve),Math.floor(best.profit*.75),Math.round(best.profit*fraction+advantage*.2)));
+}
+
 function botCharterBids(i,ships){
  const slots=Math.min(freePawns(i),ships.length);
  if(!slots)return [];
@@ -495,13 +501,10 @@ function botCharterBids(i,ships){
  if(first<0)return Array(slots).fill(-1);
  const bids=[first],p=S.players[i];
  if(slots>1){
-  const spare=Math.max(0,p.cash-first-12);
-  // A second free pawn can bid on a second ship. Usually it bids $0 for
-  // an unclaimed boat; a cash-rich merchant may bid to secure the second pick.
-  const futureSupply=S.players.reduce((sum,p)=>sum+Math.min(DOCK_LIMIT,p.stock)+p.concessions.filter(c=>c.remaining>=2).length,0);
-  const committedSpace=S.boats.filter(b=>b.owner!==null&&b.zone!==1&&!(b.zone===2&&b.cargo>0)).reduce((sum,b)=>sum+Math.max(0,b.cap-b.cargo),0);
-  const second=futureSupply>committedSpace+ships[0].cap?Math.min(spare,Math.floor(first/3)):-1;
-  bids.push(second);
+  const values=botCharterValues(i,ships),a=values[0],b=values[1];
+  const spare=Math.max(0,p.cash-first-Math.ceil(a.load*a.cargoPrice+b.load*b.cargoPrice));
+  const supply=S.players.reduce((n,q)=>n+q.concessions.filter(c=>c.remaining>=2).length+Math.min(DOCK_LIMIT,q.stock)*.5,0);
+  bids.push(supply>=a.load+b.load&&b.profit>=4?Math.min(spare,Math.floor(b.profit*.28),first):-1);
  }
  return bids;
 }
@@ -554,12 +557,10 @@ function awardCharter(i,bid,id){
  note(S.players[i].name+' picks '+shipName(b)+' for $'+bid+' (pawn '+(pawn+1)+').');
 }
 function botChooseCharter(i){
- const a=S.auction;
- const ships=a.queue.map(id=>S.boats.find(b=>b.id===id)).filter(b=>b&&b.owner===null);
- const bestPrice=b=>Math.max(...S.markets.map(m=>Math.max(1,m.price-Math.floor((m.fill+b.cap)/2))));
- ships.sort((x,y)=>(bestPrice(y)-4)*y.cap-(bestPrice(x)-4)*x.cap||y.cap-x.cap||x.id-y.id);
- return ships[0].id;
+ const ships=S.auction.queue.map(id=>S.boats.find(b=>b.id===id)).filter(b=>b&&b.owner===null);
+ return botCharterValues(i,ships)[0].id;
 }
+
 function advanceCharterPicks(){
  if(S.phase!=='charterPick'||!S.auction)return;
  const a=S.auction;
@@ -868,21 +869,47 @@ let e=S.euro;if(!e)return;
 if(e.cursor>=e.turns.length){if(e.pass===1){e.pass=2;e.cursor=0}else{resolveEurope();return}}
 let turn=e.turns[e.cursor];if(turn.i!==0){botPlace(turn.i,turn.k);return}render()
 }
+function botPortValues(boat){
+ const e=S.euro;
+ return S.markets.map((m,j)=>{
+  let dist=[1];
+  for(const t of e.turns){
+   if(t.id===boat.id)continue;
+   const rival=S.boats.find(b=>b.id===t.id),tokens=e.tokens.filter(x=>x.id===t.id);
+   let probability=0;
+   if(t.i===boat.owner&&tokens.some(x=>x.type==='real'))probability=tokens.some(x=>x.dest===j&&x.type==='real')?1:0;
+   else if(tokens.length===2)probability=tokens.some(x=>x.dest===j)?.5:0;
+   else if(tokens.length===1){
+    const canPlace=e.pass===1||e.turns.indexOf(t)>e.cursor;
+    probability=tokens[0].dest===j?.65:canPlace?.35/(S.markets.length-1):0;
+   }else{
+    const scores=S.markets.map(p=>Math.max(1,p.price-Math.floor((p.fill+rival.cargo)/2)));
+    const weights=scores.map(v=>Math.exp((v-Math.max(...scores))/3));
+    probability=.9*weights[j]/weights.reduce((a,b)=>a+b,0);
+   }
+   const next=Array(dist.length+rival.cargo).fill(0);
+   dist.forEach((p,k)=>{next[k]+=p*(1-probability);next[k+rival.cargo]+=p*probability;});dist=next;
+  }
+  return {j,value:dist.reduce((sum,p,k)=>sum+p*Math.max(1,m.price-Math.floor((m.fill+boat.cargo+k)/2)),0)};
+ });
+}
 function botPlace(i,k){
-const e=S.euro,boat=shipFor(i,k),existing=e.tokens.filter(t=>t.id===boat.id);
-if(e.pass===2&&Math.random()<.32){e.cursor++;advanceEurope();return}
-const available=S.markets.map((m,j)=>j).filter(j=>!existing.some(t=>t.dest===j));
-const sorted=available.sort((a,b)=>
-(S.markets[b].price-Math.floor((S.markets[b].fill+boat.cargo)/2))-(S.markets[a].price-Math.floor((S.markets[a].fill+boat.cargo)/2)));
-// With three ports, choosing randomly among all of them wastes cargo.
- // Prefer the best expected payout (70%), but sometimes take second-best
- // to avoid crowding and preserve uncertainty about rival commitments.
- const candidates=sorted.slice(0,Math.min(2,sorted.length));
- const dest=candidates[Math.random()<.7?0:candidates.length-1];
-const type=e.pass===1?(Math.random()<.75?'real':'bluff'):(existing[0].type==='real'?'bluff':'real');
-e.tokens.push({i,k,id:boat.id,dest,type});
-note(S.players[i].name+' '+shipName(boat)+' places a face-down marker at '+S.markets[dest].name);
-e.cursor++;advanceEurope();
+ const e=S.euro,boat=shipFor(i,k),existing=e.tokens.filter(t=>t.id===boat.id);
+ const ranked=botPortValues(boat).filter(x=>!existing.some(t=>t.dest===x.j)).sort((a,b)=>b.value-a.value);
+ const final=S.docksClosed&&S.finalMoves<=0||S.finalSalePending;
+ let type,dest;
+ if(e.pass===1){
+  // Sometimes reserve the real commitment for the second circuit, after more information.
+  type=final||Math.random()<.65?'real':'bluff';
+  dest=type==='real'?ranked[0].j:ranked[Math.min(1,ranked.length-1)].j;
+ }else{
+  type=existing[0].type==='real'?'bluff':'real';
+  if(type==='bluff'&&Math.random()<.32){e.cursor++;advanceEurope();return;}
+  dest=ranked[0].j;
+ }
+ e.tokens.push({i,k,id:boat.id,dest,type});
+ note(S.players[i].name+' '+shipName(boat)+' places a face-down marker at '+S.markets[dest].name);
+ e.cursor++;advanceEurope();
 }
 
 function euroHuman(){
