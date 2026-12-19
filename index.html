@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Concessions: The Guano Age — v0.9.2</title>
+<title>Concessions: The Guano Age — v0.9.3</title>
 <style>
 body{font:15px Georgia,serif;background:#eee4ce;color:#32291e;max-width:1150px;margin:auto;padding:22px}
 h1,h2{color:#583b22}button,select,input{font:inherit;padding:7px;margin:3px;border:1px solid #947b58;border-radius:4px;background:#fffaf0}
@@ -62,7 +62,7 @@ small{color:#685b49}.ship{display:inline-block;padding:5px;background:#e8dcc4;ma
 @media(max-width:600px){.opening-fleet{grid-template-columns:repeat(2,minmax(0,1fr))}.opening-vessel{padding:7px}.opening-vessel button{font-size:13px}}
 </style>
 <h1>Concessions <small>— The Guano Age</small></h1>
-<p><strong>Version 0.9.2 · Build 039</strong> · 1 human vs 2–4 bots · five-player default · $40 cash · hidden concession draws · automatic 1t per active concession · variable duration · $2/t concessions · 2t dock · 3 European ports · sharper bot port choices.</p>
+<p><strong>Version 0.9.3 · Build 040</strong> · 1 human vs 2–4 bots · five-player default · $40 cash · hidden concession draws · automatic 1t per active concession · variable duration · $2/t concessions · 2t dock · 3 European ports · sharper bot port choices.</p>
 <section><label>Players <select id="count"><option>3</option><option>4</option><option selected>5</option></select></label><button onclick="start()">New game</button><button type="button" id="rulesButton" onclick="document.getElementById('rulesDialog').showModal()" aria-haspopup="dialog" aria-controls="rulesDialog">📜 Rules</button><span id="status"></span></section>
 
 <dialog id="rulesDialog" aria-labelledby="rulesTitle">
@@ -477,7 +477,10 @@ function botCharterBid(i,ships){
  const largest=ships.reduce((best,ship)=>ship.cap>best.cap?ship:best);
  const p=S.players[i],best=Math.max(...S.markets.map(m=>Math.max(1,m.price-Math.floor((m.fill+largest.cap)/2))));
  const expectedPayout=Math.max(1,best-2);
- const expectedLoad=Math.max(1,Math.ceil(largest.cap*.75));
+ const projectedSupply=S.players.reduce((sum,p)=>sum+Math.min(DOCK_LIMIT,p.stock)+p.concessions.filter(c=>c.remaining>=2).length,0);
+ const competingSpace=S.boats.filter(b=>b.owner!==null&&b.zone!==1&&!(b.zone===2&&b.cargo>0)).reduce((sum,b)=>sum+Math.max(0,b.cap-b.cargo),0);
+ const expectedLoad=Math.min(largest.cap,Math.floor(projectedSupply*largest.cap/Math.max(largest.cap,competingSpace+largest.cap)));
+ if(expectedLoad<1)return -1;
  const possibleProfit=Math.max(0,(expectedPayout-6-Math.max(2,Math.ceil(expectedPayout*.2)))*expectedLoad);
  if(p.hasEuropeanSale&&p.cash<16&&(p.loans||0)<5)botFinance(i,16,5,2);
  const available=Math.max(0,p.cash-9);
@@ -495,7 +498,9 @@ function botCharterBids(i,ships){
   const spare=Math.max(0,p.cash-first-12);
   // A second free pawn can bid on a second ship. Usually it bids $0 for
   // an unclaimed boat; a cash-rich merchant may bid to secure the second pick.
-  const second=p.cash>=35&&S.round<=8?Math.min(spare,Math.floor(Math.random()*4)):0;
+  const futureSupply=S.players.reduce((sum,p)=>sum+Math.min(DOCK_LIMIT,p.stock)+p.concessions.filter(c=>c.remaining>=2).length,0);
+  const committedSpace=S.boats.filter(b=>b.owner!==null&&b.zone!==1&&!(b.zone===2&&b.cargo>0)).reduce((sum,b)=>sum+Math.max(0,b.cap-b.cargo),0);
+  const second=futureSupply>committedSpace+ships[0].cap?Math.min(spare,Math.floor(first/3)):-1;
   bids.push(second);
  }
  return bids;
@@ -544,7 +549,7 @@ function awardCharter(i,bid,id){
  const a=S.auction,b=S.boats.find(x=>x.id===id);
  if(!a||!a.queue.includes(id)||!b||b.owner!==null||b.zone!==2||freePawns(i)<=0||bid>S.players[i].cash)throw Error('Invalid charter selection');
  const pawn=nextPawn(i);if(pawn===undefined)throw Error('No charter pawn available');
- S.players[i].cash-=bid;b.owner=i;b.pawn=pawn;b.peruWait=0;b.charterCost=bid;b.cargoCost=0;
+ S.players[i].cash-=bid;b.owner=i;b.pawn=pawn;b.peruWait=0;b.charterCost=bid;b.cargoCost=0;b.failedBuys=0;
  a.picks.push({i,bid,id,cap:b.cap,pawn});
  note(S.players[i].name+' picks '+shipName(b)+' for $'+bid+' (pawn '+(pawn+1)+').');
 }
@@ -713,22 +718,19 @@ return {supply,sellers,capacity,buyers,pressure,typicalBudget,bestEuropean,expec
 }
 
 function botAsk(q,c){
- if(c.buyers===0)return Math.min(9,c.maxPurchasePrice);
- // Estimate how many tonnes could remain after today's buying and what would
- // be thrown away above the two-tonne dock allowance.
- const likelyShare=c.supply?Math.min(q.stock,c.capacity*q.stock/c.supply):0;
- const threatened=Math.max(0,q.stock-likelyShare-DOCK_LIMIT);
- const certainRisk=Math.max(0,q.stock-DOCK_LIMIT);
- const cashUrgency=q.cash<12?2:q.cash<25?1:0;
- let price=11-Math.round(c.pressure*2.5)-cashUrgency;
- price-=Math.min(5,Math.ceil(threatened*2));
- // With excess stock and multiple sellers, lean toward clearing the docks.
- if(certainRisk>0&&c.sellers>c.buyers)price--;
- if(q.stock<=DOCK_LIMIT&&q.cash>=30)price+=2;
- const ceiling=Math.max(1,c.maxPurchasePrice-Math.max(0,Math.round(c.pressure*2)));
- return Math.max(1,Math.min(25,price,Math.max(1,c.typicalBudget),ceiling));
+ const overflow=Math.max(0,q.stock-DOCK_LIMIT);
+ const failed=q.failedSales||0;
+ const ceiling=Math.max(1,c.maxPurchasePrice);
+ const scarcity=Math.round(-c.pressure*2);
+ // Concessions cost $2/t; threatened stock has no salvage value if dumped.
+ // Recover its cost where possible, but $1 is better than discarding it.
+ if(overflow>0){
+  const recovery=overflow>=3||failed>=2?1:2;
+  return Math.max(1,Math.min(ceiling,recovery+Math.max(0,scarcity)-Math.min(2,failed)));
+ }
+ const urgency=q.cash<12?2:q.cash<25?1:0;
+ return Math.max(1,Math.min(ceiling,Math.max(1,c.typicalBudget),6+scarcity-urgency-Math.min(4,failed)));
 }
-
 function botVoyageForecast(boat,c){
  const free=boat.cap-boat.cargo;
  const share=c.capacity>0?Math.min(1,c.supply/c.capacity):0;
@@ -744,7 +746,7 @@ function botBid(q,c,boat){
  if(!boat||q.cash<1||c.supply===0)return 0;
  const f=botVoyageForecast(boat,c);
  const affordable=Math.floor(q.cash/f.extra);
- const target=7-Math.round(c.pressure*2);
+ const target=Math.max(1,Math.floor(f.payout*.58)-Math.round(c.pressure*2)+Math.min(4,boat.failedBuys||0));
  return Math.max(0,Math.min(25,f.ceiling,affordable,target));
 }
 
@@ -768,7 +770,7 @@ function peru(){
  const asks=S.players.map((q,i)=>({i,price:i?botAsk(q,conditions):ask,left:q.stock})).filter(x=>x.left>0).sort((a,b)=>a.price-b.price||priority(a.i)-priority(b.i));
  const bids=S.boats.filter(b=>b.owner!==null&&b.zone===0&&b.cargo<b.cap).map(b=>({i:b.owner,id:b.id,price:b.owner===0?bid:botBid(S.players[b.owner],conditions,b)})).filter(b=>b.price>0);
  bids.sort((a,b)=>b.price-a.price||priority(b.i)-priority(a.i)||a.id-b.id);
- S.market={asks,bids,cursor:0,sales:0,bankSpread:0,history:[]};S.phase='marketResolve';
+ S.market={asks,bids,cursor:0,sales:0,bankSpread:0,history:[],openingStock:S.players.map(p=>p.stock),openingCargo:Object.fromEntries(S.boats.filter(b=>b.owner!==null&&b.zone===0&&b.cargo<b.cap).map(b=>[b.id,b.cargo]))};S.phase='marketResolve';
  note('Peru offers revealed: '+asks.map(x=>S.players[x.i].name+' asks $'+x.price).join('; '));render();
 }
 
@@ -842,6 +844,8 @@ function closeDocksIfConcessionsEnd(){
 }
 function finishMarket(){
  note('Peru market cleared.');
+ S.players.forEach((p,i)=>{const initial=S.market.openingStock[i];p.failedSales=initial>0&&p.stock>=initial?(p.failedSales||0)+1:0;});
+ S.boats.forEach(b=>{const initial=S.market.openingCargo[b.id];if(initial!==undefined)b.failedBuys=b.cargo===initial?(b.failedBuys||0)+1:0;});
  S.players.forEach(p=>{if(p.stock>DOCK_LIMIT){
   const waste=p.stock-DOCK_LIMIT;p.stock=DOCK_LIMIT;p.discardedTotal+=waste;
   note(p.name+' discards '+waste+'t unsold guano (2t maximum dock inventory).');
