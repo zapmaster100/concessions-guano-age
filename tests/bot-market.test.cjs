@@ -138,7 +138,7 @@ test('Peru buyer pays bid while seller receives only ask',()=>{
  s.market={asks:[{i:0,price:4,left:3}],bids:[{i:1,id:b.id,price:9}],cursor:0,sales:0,history:[]};
  s.phase='marketResolve';g.eval('marketAll()');
  assert.equal(s.players[1].cash,73);assert.equal(b.cargo,3);
- assert.equal(s.players[0].cash,37);
+ assert.equal(s.players[0].cash,32);
  assert.equal(s.bankSpreadTotal,15);
 });
 
@@ -180,12 +180,13 @@ test('five ships at three players, seven at four, nine at five',()=>{
  }
 });
 
-test('complete games finish after 12 production rounds and two final sea moves',()=>{
+test('complete games end from concession depletion plus two final sea moves',()=>{
  for(const n of [3,4,5])for(const cap of [3,4,5,6]){
   const g=game(n,{shipSize:cap});
   advanceUntil(g,'end',1200);
   assert.equal(g.state.phase,'end');
-  assert.equal(g.state.round,14);
+  assert.ok(g.state.round>=6);
+  assert.ok(['no active concessions remain','concession deck exhausted with only one active concession remaining'].includes(g.state.closingReason));
   assert.ok(g.state.exhausted&&g.state.docksClosed);
   assertFleet(g,n);assertInvariants(g);
   assert.ok(g.state.round>=5);
@@ -252,8 +253,8 @@ test('opening setup legend identifies North Atlantic start for six-tonne ships',
  assert.equal(g.state.phase,'setupShips');
  assert.match(g.elements.app.innerHTML,/6t in the <b>North Atlantic<\/b>/);
 });
-test('Build 033 retains the progressive loan interface',()=>{
- assert.match(html,/Build 033/);
+test('Build 034 retains the progressive loan interface',()=>{
+ assert.match(html,/Build 034/);
  assert.match(html,/Bank of Peru · Loans/);
  assert.match(html,/\$9 for the first outstanding note, then \$8, \$7/);
  const g=game(5);
@@ -429,13 +430,25 @@ test('two tonnes may be retained between rounds with no dock storage charge',()=
  g.eval('marketAll()');
  assert.equal(p.stock,2);assert.equal(p.discardedTotal,0);
 });
-test('round twelve ends extraction and closes the Peru market with two final moves',()=>{
+test('empty concession deck and exactly one active concession closes Peru',()=>{
  const g=game(5),s=g.state;
- s.round=12;
- g.eval('automaticProduction()');
+ s.concessionDeck=[];
+ s.players.forEach(p=>p.concessions.forEach(c=>c.remaining=0));
+ s.players[0].concessions[0].remaining=3;
+ assert.equal(g.eval('activeConcessionCount()'),1);
  s.phase='marketResolve';s.market={asks:[],bids:[],sales:0,cursor:0,history:[]};
  g.eval('marketAll()');
  assert.equal(s.exhausted,true);assert.equal(s.docksClosed,true);assert.equal(s.finalMoves,2);
+ assert.match(s.closingReason,/deck exhausted/);
+});
+test('deck may have cards but no active concessions still closes Peru',()=>{
+ const g=game(5),s=g.state;
+ assert.ok(s.concessionDeck.length);
+ s.players.forEach(p=>p.concessions.forEach(c=>c.remaining=0));
+ s.phase='marketResolve';s.market={asks:[],bids:[],sales:0,cursor:0,history:[]};
+ g.eval('marketAll()');
+ assert.equal(s.exhausted,true);assert.equal(s.docksClosed,true);
+ assert.match(s.closingReason,/no active concessions/);
 });
 test('cargo loaded at Peru in round twelve reaches final European market',()=>{
  const g=game(5),s=g.state;
@@ -458,7 +471,7 @@ test('Build 030 restores mandatory opening concession purchase before ship setup
  const c=s.concessionDeck[0];
  g.eval('buyConcession('+c.id+')');
  assert.equal(s.phase,'setupShips');
- assert.equal(s.players[0].cash,30-c.qty);
+ assert.equal(s.players[0].cash,30-2*c.qty);
  assert.ok(s.players.every(p=>p.concessions.length===1));
 });
 test('opening concessions each produce one tonne automatically in round one',()=>{
@@ -476,7 +489,7 @@ test('all 21 concession cards have 3 to 6 one-tonne producing rounds',()=>{
  const all=[...s.concessionDeck,...s.removedConcessions];
  assert.equal(all.length,21);
  assert.deepEqual([...new Set(all.map(c=>c.qty))].sort(),[3,4,5,6]);
- assert.ok(all.every(c=>c.fee===c.qty));
+ assert.ok(all.every(c=>c.fee===2*c.qty));
 });
 test('concessions have no special final round production change',()=>{
  const g=game(5),s=g.state,c=s.players[0].concessions[0];
@@ -549,15 +562,18 @@ test('no secret production or closed-hand production choice exists',()=>{
  assert.doesNotMatch(g.elements.app.innerHTML,/Reveal closed hand/);
  assert.match(g.elements.app.innerHTML,/Automatic production/);
 });
-test('production ends after round twelve regardless of active concessions',()=>{
+test('production can continue beyond twelve rounds if concessions are active',()=>{
  const g=game(5),s=g.state;
- s.round=12;s.phase='marketResolve';s.market={asks:[],bids:[],sales:0,cursor:0,history:[]};
+ s.round=14;
  s.players[0].concessions[0].remaining=5;
+ s.phase='marketResolve';s.market={asks:[],bids:[],sales:0,cursor:0,history:[]};
  g.eval('marketAll()');
- assert.equal(s.docksClosed,true);assert.equal(s.exhausted,true);
- assert.equal(s.finalMoves,2);
+ assert.equal(s.docksClosed,false);assert.equal(s.exhausted,false);
+ const before=s.players[0].extractedTotal;
+ g.eval('automaticProduction()');
+ assert.equal(s.players[0].extractedTotal,before+1);
 });
-test('concession purchases are forbidden once round twelve ends',()=>{
+test('concession purchases are forbidden after Peru docks close',()=>{
  const g=game(5),s=g.state;
  s.round=12;s.exhausted=true;s.phase='concessionMarket';s.purchaseCursor=0;s.firstPlayer=0;
  const count=s.players[0].concessions.length,id=s.concessionDeck[0].id;
@@ -799,10 +815,11 @@ test('loaded bot cannot wait a second buying opportunity in Peru',()=>{
  s.phase='sail';g.eval('sail()');
  assert.equal(b.zone,1);assert.equal(b.peruWait,0);
 });
-test('a loaded bot heads to Europe near final production rounds',()=>{
+test('a loaded bot departs when only one active concession is left in empty deck',()=>{
  const g=game(5),s=g.state;
  const b=s.boats.find(b=>b.owner===1);b.zone=0;b.cargo=1;b.peruWait=0;
- s.round=10;s.players[1].cash=100;s.players.forEach(p=>p.stock=2);
+ s.concessionDeck=[];s.players.forEach(p=>{p.stock=2;p.concessions.forEach(c=>c.remaining=0)});
+ s.players[0].concessions[0].remaining=2;s.round=17;s.players[1].cash=100;
  assert.equal(g.eval('botShouldDepartPeru(S.boats.find(b=>b.id==='+b.id+'))'),true);
 });
 test('empty bot ships can remain at Peru and cannot depart without cargo',()=>{
@@ -833,8 +850,8 @@ test('chartering a new boat resets its previous voyage waiting counter',()=>{
  assert.equal(b.peruWait,0);
 });
 
-test('Build 033 documents that bot departures weigh delay and potential cargo',()=>{
- assert.match(html,/Build 033/);
+test('Build 034 documents that bot departures weigh delay and potential cargo',()=>{
+ assert.match(html,/Build 034/);
  assert.match(html,/Bot captains assess prospective cargo, competition, cash, European sale value/);
  assert.match(html,/Human merchants decide for their own ships/);
 });
@@ -975,4 +992,80 @@ test('bank spread amount is displayed during Peru market resolution',()=>{
  assert.match(g.elements.app.innerHTML,/Bank spread collected this market: \$0/);
  g.eval('marketStep()');
  assert.equal(s.bankSpreadTotal,3);
+});
+
+test('a concession costs two dollars per tonne of lifetime extraction',()=>{
+ const g=game(5,{setup:false}),s=g.state;
+ for(const c of [...s.concessionDeck,...s.removedConcessions])
+  assert.equal(c.fee,2*c.qty);
+ const card=s.concessionDeck[0],before=s.players[0].cash;
+ g.eval('buyConcession('+card.id+')');
+ assert.equal(s.players[0].cash,before-2*card.qty);
+ assert.equal(s.players[0].concessions[0].fee,2*card.qty);
+});
+test('all six initial players are not possible, but all five have affordable mandatory concessions',()=>{
+ const g=game(5);
+ assert.equal(g.state.players.length,5);
+ assert.equal(g.state.players.every(p=>p.concessions.length===1),true);
+ assert.ok(g.state.players.every(p=>p.cash>=18));
+});
+test('no end while deck is empty and at least two active concessions remain',()=>{
+ const g=game(5),s=g.state;
+ s.concessionDeck=[];s.players.forEach(p=>p.concessions.forEach(c=>c.remaining=0));
+ s.players[0].concessions[0].remaining=3;s.players[1].concessions[0].remaining=2;
+ s.phase='marketResolve';s.market={asks:[],bids:[],sales:0,cursor:0,history:[]};
+ g.eval('marketAll()');
+ assert.equal(s.docksClosed,false);
+ assert.equal(s.exhausted,false);
+});
+test('last concession purchase may trigger end when precisely one active card remains',()=>{
+ const g=game(3),s=g.state;
+ s.players.forEach(p=>p.concessions.forEach(c=>c.remaining=0));
+ s.players[0].concessions[0].remaining=4;
+ s.concessionDeck=[{id:987,qty:3,fee:6}];
+ // Buying the last card makes two active; the game continues.
+ s.phase='concessionMarket';s.purchaseCursor=0;s.firstPlayer=0;s.players[0].cash=30;
+ g.eval('buyConcession(987)');
+ g.eval('finishConcessionPurchases()');
+ assert.equal(s.concessionDeck.length,0);
+ assert.equal(s.docksClosed,false);
+ s.players[0].concessions[0].remaining=0;
+ s.phase='marketResolve';s.market={asks:[],bids:[],sales:0,cursor:0,history:[]};
+ g.eval('marketAll()');
+ assert.equal(s.docksClosed,true);
+});
+test('end is not triggered while one active concession remains if deck is not empty',()=>{
+ const g=game(5),s=g.state;
+ s.players.forEach(p=>p.concessions.forEach(c=>c.remaining=0));
+ s.players[0].concessions[0].remaining=3;
+ s.phase='marketResolve';s.market={asks:[],bids:[],sales:0,cursor:0,history:[]};
+ g.eval('marketAll()');
+ assert.equal(s.docksClosed,false);
+});
+test('no fixed production-round constant remains',()=>{
+ assert.doesNotMatch(html,/PRODUCTION_ROUNDS/);
+ assert.doesNotMatch(html,/12 production rounds/);
+ assert.match(html,/No fixed round limit/);
+});
+test('closing condition preserves two movements and final European selling window',()=>{
+ const g=game(3),s=g.state,b=s.boats.find(b=>b.owner===0);
+ s.players.forEach(p=>p.concessions.forEach(c=>c.remaining=0));
+ s.concessionDeck=[];b.cargo=2;b.zone=0;
+ s.phase='marketResolve';s.market={asks:[],bids:[],sales:0,cursor:0,history:[]};
+ g.eval('marketAll()');
+ assert.equal(s.docksClosed,true);assert.equal(s.finalMoves,2);
+ s.phase='sail';g.eval('sail()');
+ assert.equal(b.zone,1);assert.equal(s.finalMoves,1);
+ // If there is no other European sale, round 13 is simply skipped through.
+ if(s.phase==='europe'){while(s.phase==='europe'){if(s.euro.pass===2)g.eval('euroPass()');else g.eval('euroHuman()')};if(s.phase==='euroResults')g.eval('finishRound()')}
+ s.phase='sail';g.eval('sail()');
+ assert.equal(b.zone,2);assert.equal(s.finalSalePending,true);
+});
+
+test('concession clock shows active cards, remaining deck, and the closing rule',()=>{
+ const g=game(5),s=g.state;
+ const app=g.elements.app.innerHTML;
+ assert.match(app,/Concession clock:/);
+ assert.match(app,new RegExp(s.concessionDeck.length+' cards available'));
+ assert.match(app,/two final ship movements and the last European sale/);
 });
