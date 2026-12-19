@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Concessions: The Guano Age — v0.9.4</title>
+<title>Concessions: The Guano Age — v0.10.0</title>
 <style>
 body{font:15px Georgia,serif;background:#eee4ce;color:#32291e;max-width:1150px;margin:auto;padding:22px}
 h1,h2{color:#583b22}button,select,input{font:inherit;padding:7px;margin:3px;border:1px solid #947b58;border-radius:4px;background:#fffaf0}
@@ -62,7 +62,7 @@ small{color:#685b49}.ship{display:inline-block;padding:5px;background:#e8dcc4;ma
 @media(max-width:600px){.opening-fleet{grid-template-columns:repeat(2,minmax(0,1fr))}.opening-vessel{padding:7px}.opening-vessel button{font-size:13px}}
 </style>
 <h1>Concessions <small>— The Guano Age</small></h1>
-<p><strong>Version 0.9.4 · Build 041</strong> · 1 human vs 2–4 bots · five-player default · $40 cash · hidden concession draws · automatic 1t per active concession · variable duration · $2/t concessions · 2t dock · 3 European ports · sharper bot port choices.</p>
+<p><strong>Version 0.10.0 · Build 042</strong> · 1 human vs 2–4 bots · five-player default · $40 cash · hidden concession draws · automatic 1t per active concession · variable duration · $2/t concessions · 2t dock · 3 European ports · sharper bot port choices.</p>
 <section><label>Players <select id="count"><option>3</option><option>4</option><option selected>5</option></select></label><button onclick="start()">New game</button><button type="button" id="rulesButton" onclick="document.getElementById('rulesDialog').showModal()" aria-haspopup="dialog" aria-controls="rulesDialog">📜 Rules</button><span id="status"></span></section>
 
 <dialog id="rulesDialog" aria-labelledby="rulesTitle">
@@ -102,7 +102,7 @@ small{color:#685b49}.ship{display:inline-block;padding:5px;background:#e8dcc4;ma
    <p>Each loan adds $10 to debt, with cash proceeds of $9 for the first outstanding note, then $8, $7, etc., down to a minimum $1. Borrow at any time and repay a note for $10. Subtract unpaid debt from final cash. Bots avoid speculative early borrowing.</p>
   </div>
   <div class="rules-section"><h3>4. Europe · Manifests and prices</h3>
-   <p>Europe has <strong>three trading ports</strong> regardless of player count. In a five-player game they are Liverpool ($9), Hamburg ($13) and Rotterdam ($17), preserving the original highest and lowest starting prices. Loaded ships commit or bluff using face-down markers. A bluff-only ship can retain its cargo. Each port clears all committed cargo at one price, reduced by $1 per 2t unloaded, with partial levels carrying over. European demand raises prices by $1 per round up to $25.</p>
+   <p>Europe has <strong>three trading ports</strong> regardless of player count. All ports start at $13. On chartering a ship (including opening charters), place one commitment and one bluff face down at different ports, marked with the matching A or B pawn. Both markers remain until the loaded ship reaches Europe, when they are revealed and cargo must sell at the committed port. Each port clears all committed cargo at one price, reduced by $1 per 2t unloaded, with partial levels carrying over. European demand raises prices by $1 per round up to $25.</p>
   </div>
   <div class="rules-section"><h3>5. Charter auctions and movement</h3>
    <p>Available ships at Europe are chartered with simultaneous hidden bids, <strong>one bid for each free pawn</strong>. A merchant with two free pawns may bid twice and win two ships. <strong>$0 is a valid bid</strong> that can win an otherwise unclaimed ship; enter -1 to pass a pawn. Bids rank from highest to lowest; equal bids prioritize first pawn bids ahead of second pawn bids, then rotating First Player order. A merchant must have cash to cover their combined bids, but only pays bids that win ships. A player may operate two charter pawns. Ships move at each round's end Europe → South Atlantic → Peru → North Atlantic → Europe, and only trade on rounds following their arrival. <strong>Loaded ships may leave Peru partly filled.</strong> Bot captains assess prospective cargo, competition, cash, European sale value and the cost of delay, and will wait at most one further buying opportunity after taking on guano. Human merchants decide for their own ships.</p>
@@ -120,7 +120,7 @@ function startingPorts(playerCount){
  // Keep three ports at all player counts. Preserve the original price
  // range at 4-5 players instead of accidentally removing the best market.
  const selected=playerCount>=5?[0,2,4]:playerCount===4?[0,2,3]:[0,1,2];
- return selected.map(j=>({name:ports[j],price:9+j*2,fill:0}));
+ return selected.map(j=>({name:ports[j],price:13,fill:0}));
 }
 const START_CASH=40;
 const CONCESSION_COST_PER_TONNE=2;
@@ -400,23 +400,22 @@ function shipFor(i,k){return S.boats.find(b=>b.owner===i&&b.pawn===k)}
 function shipName(b){return 'Ship '+b.id+' ('+b.cap+'t)'}
 function eligibleCharters(){return clockwise().filter(i=>freePawns(i)>0)}
 function shipIllustration(b){
-const owner=b.owner===null?'Unchartered':S.players[b.owner].name+' · pawn '+(b.pawn+1);
+const owner=b.owner===null?'Unchartered':S.players[b.owner].name+' · pawn '+(b.pawn===0?'A':'B');
 const hue=b.owner===null?'#99876c':colors[b.owner];
 return '<div class="ship-graphic"><div class="ship-hull" style="width:'+(36+b.cap*12)+'px;border-color:'+hue+'"><span>⛵</span></div><b>'+shipName(b)+'</b> · '+b.cargo+'/'+b.cap+'t <small>('+owner+')</small></div>';
 }
 
 
-function openingZone(cap){return cap===3?0:cap===4?3:cap===5?2:1}
-function openingZoneName(cap){
- return cap===3?'Peru — buy in round 1':cap===4?'South Atlantic — Peru in round 2':
- cap===5?'Europe — ships start here':'North Atlantic — Europe in round 2';
-}
+function openingZone(b){return [0,3,2,1,0,3,2,1,0][b.id-1]}
+
+function openingZoneName(b){return ['Peru — buy in round 1','North Atlantic — Europe in round 2','Europe — depart at round end','South Atlantic — Peru in round 2'][openingZone(b)]}
+
 function chooseOpeningShip(id){
 if(S.phase!=='setupShips')return;
 const order=clockwise(),i=order[S.setupCursor];
 if(i!==0)return;
 placeOpeningShip(i,id);
-completeOpeningSelections();
+beginManifest(id,'setupShips');
 }
 function placeOpeningShip(i,id){
 const b=S.boats.find(x=>x.id===id);
@@ -424,13 +423,14 @@ if(S.phase!=='setupShips'||!b||b.owner!==null)throw Error('Opening ship is not a
 if(ownedShips(i).length!==0)throw Error('Opening charter already assigned');
 b.owner=i;b.pawn=0;b.charterCost=0;b.cargoCost=0;
 S.setupCursor++;
-note(S.players[i].name+' places their first pawn on '+shipName(b)+' — starts in '+(['Peru','North Atlantic','Europe','South Atlantic'][openingZone(b.cap)])+'.');
+if(i!==0)assignBotManifest(b);
+note(S.players[i].name+' places their first pawn on '+shipName(b)+' — starts in '+(['Peru','North Atlantic','Europe','South Atlantic'][openingZone(b)])+'.');
 }
 function botOpeningShip(i){
 const available=S.boats.filter(b=>b.owner===null);
 const held=S.boats.filter(b=>b.owner!==null);
-const zoneCount=z=>held.filter(b=>openingZone(b.cap)===z).length;
-const score=b=>(b.cap===3?18:b.cap===4?16:b.cap===6?15:14)-8*zoneCount(openingZone(b.cap));
+const zoneCount=z=>held.filter(b=>openingZone(b)===z).length;
+const score=b=>(b.cap===3?18:b.cap===4?16:b.cap===6?15:14)-8*zoneCount(openingZone(b));
 return available.sort((a,b)=>score(b)-score(a)||b.cap-a.cap||a.id-b.id)[0].id;
 }
 function completeOpeningSelections(){
@@ -440,7 +440,7 @@ function completeOpeningSelections(){
   const i=order[S.setupCursor];placeOpeningShip(i,botOpeningShip(i));
  }
  if(S.setupCursor>=S.players.length){
-  S.boats.forEach(b=>{b.zone=openingZone(b.cap)});
+  S.boats.forEach(b=>{b.zone=openingZone(b)});
   note('Fleet placed. Round 1 begins with automatic production from every active concession.');
   automaticProduction();
  }else render();
@@ -449,10 +449,10 @@ function completeOpeningSelections(){
 function openingSetupHTML(){
 const order=clockwise(),current=order[S.setupCursor];
 const available=S.boats.filter(b=>b.owner===null).sort((a,b)=>a.cap-b.cap||a.id-b.id);
-return '<section class="charterbox"><h2>Opening voyage · Place your first pawn</h2><p>In First Player order, every merchant selects exactly one vessel for their first charter <b>at no cost</b>. The second pawn stays free. Once everyone has chosen, the entire fleet is placed along the route by ship size.</p>'+
+return '<section class="charterbox"><h2>Opening voyage · Place your first pawn</h2><p>In First Player order, every merchant selects exactly one vessel for their first charter <b>at no cost</b>. The second pawn stays free. Once everyone has chosen, the entire fleet is placed along the route with mixed capacities.</p>'+
 '<div class="turnbox"><b>'+S.players[current].name+' chooses</b> · '+(S.setupCursor+1)+' of '+S.players.length+
-'<p>3t vessels begin in <b>Peru</b>; 4t in the <b>South Atlantic</b>; 5t in <b>Europe</b>; 6t in the <b>North Atlantic</b>.</p></div>'+
-'<div class="opening-fleet">'+available.map(b=>'<div class="opening-vessel">'+shipIllustration(b)+'<p><small>'+openingZoneName(b.cap)+'</small></p>'+
+'<p>Ship sizes are mixed across the four regions; each vessel shows its starting location.</p></div>'+
+'<div class="opening-fleet">'+available.map(b=>'<div class="opening-vessel">'+shipIllustration(b)+'<p><small>'+openingZoneName(b)+'</small></p>'+
 (current===0?'<button onclick="chooseOpeningShip('+b.id+')">Place first pawn here</button>':'')+'</div>').join('')+'</div></section>';
 }
 
@@ -568,7 +568,7 @@ function advanceCharterPicks(){
   if(!a.queue.some(id=>S.boats.some(b=>b.id===id&&b.owner===null)))break;
   const {i,bid}=a.ranked[a.cursor];
   if(i===0){render();return}
-  awardCharter(i,bid,botChooseCharter(i));a.cursor++;
+  const id=botChooseCharter(i);awardCharter(i,bid,id);assignBotManifest(S.boats.find(b=>b.id===id));a.cursor++;
  }
  S.phase='charterResults';render();
 }
@@ -578,7 +578,7 @@ function chooseCharterShip(id){
  if(!pick||pick.i!==0)return;
  const ship=S.boats.find(b=>b.id===id);
  if(!ship||ship.owner!==null||!a.queue.includes(id)){alert('That ship is no longer available.');return}
- awardCharter(0,pick.bid,id);a.cursor++;advanceCharterPicks();
+ awardCharter(0,pick.bid,id);a.cursor++;beginManifest(id,'charterPick');
 }
 function finishCharterAuction(){
  if(S.phase!=='charterResults'||!S.auction)return;
@@ -630,7 +630,7 @@ function charterHTML(){
 function ships(p,i){
 const mine=ownedShips(i).sort((a,b)=>a.pawn-b.pawn);
 return '<div class="pawn-track">Charter pawns: '+[0,1].map(k=>{const ship=mine.find(b=>b.pawn===k);
-return '<span class="pawn" style="border-color:'+colors[i]+'">'+(ship?'● Pawn '+(k+1)+' → Ship '+ship.id+' ('+ship.cap+'t)':'○ Pawn '+(k+1)+' free')+'</span>';
+return '<span class="pawn" style="border-color:'+colors[i]+'">'+(ship?'● Pawn '+(k===0?'A':'B')+' → Ship '+ship.id+' ('+ship.cap+'t)':'○ Pawn '+(k===0?'A':'B')+' free')+'</span>';
 }).join('')+'</div>';
 }
 
@@ -641,7 +641,7 @@ return '<section><h2>Shipping Board · Communal Fleet</h2><p>'+(setup?'Opening c
 }
 
 function portHTML(){
-return '<section><h2>European Ports · '+S.markets.length+' markets</h2><p>Each price level holds two tonnes. Half-filled levels carry forward; after each round prices recover by $1 (up to $25).</p><div class="port-grid">'+S.markets.map((m,j)=>'<div class="port"><b>'+m.name+'</b><p>$'+m.price+' / tonne</p><small>Current level '+(m.fill?'● ○':'○ ○')+' · '+m.fill+'/2 filled</small><div>'+((S.euro&&S.phase==='europe')?S.euro.tokens.filter(t=>t.dest===j).map(t=>'<span class="marker" style="border-color:'+colors[t.i]+'">'+S.players[t.i].name.split(' ')[0]+' Ship '+t.id+' ?</span>').join(''):'')+'</div></div>').join('')+'</div></section>';
+return '<section><h2>European Ports · '+S.markets.length+' markets</h2><p>Each price level holds two tonnes. Half-filled levels carry forward; after each round prices recover by $1 (up to $25).</p><div class="port-grid">'+S.markets.map((m,j)=>'<div class="port"><b>'+m.name+'</b><p>$'+m.price+' / tonne</p><small>Current level '+(m.fill?'● ○':'○ ○')+' · '+m.fill+'/2 filled</small><div>'+S.boats.flatMap(b=>b.manifest||[]).filter(t=>t.dest===j).map(t=>'<span class="marker" style="border-color:'+colors[t.i]+'">'+S.players[t.i].name.split(' ')[0]+' '+(t.k===0?'A':'B')+' '+(t.i===0?(t.type==='real'?'Commit':'Bluff'):'?')+'</span>').join('')+'</div></div>').join('')+'</div></section>';
 }
 
 function euroUI(){
@@ -679,7 +679,7 @@ function render(){
  else if(S.phase==='setupShips')out+=openingSetupHTML();
  out+=boardHTML();out+=portHTML();
  if(['charter','charterReveal','charterPick','charterResults'].includes(S.phase))out+=charterHTML();
- if(S.phase==='peru'){let c=marketConditions();out+='<section><h2>Peru Market</h2><p><b>On docks:</b> '+c.supply+' tonnes from '+c.sellers+' sellers · '+c.capacity+' tonnes of open capacity across '+c.buyers+' chartered ships. <b>Your unsold overflow risk:</b> '+Math.max(0,S.players[0].stock-DOCK_LIMIT)+'t.</p><p>Set selling minimum (Precio) and buying offer (Oferta). Highest buyer bids resolve against lowest asks. Buyers pay their full bid, sellers receive their asking price, and the bank keeps the spread. Each ship continues purchasing until full or unable to afford another tonne. Bot sellers account for the risk of dock overflow. <b>After the market, any dock stock above 2t is permanently discarded.</b></p><label>Precio <input id="ask" type="number" min="1" max="25" value="7"></label><label>Oferta <input id="bid" type="number" min="1" max="25" value="10"></label><button onclick="peru()">Reveal and clear market</button></section>';}
+ if(S.phase==='peru'){let c=marketConditions();out+='<section><h2>Peru Market</h2><p><b>On docks:</b> '+c.supply+' tonnes from '+c.sellers+' sellers · '+c.capacity+' tonnes of open capacity across '+c.buyers+' chartered ships. <b>Your unsold overflow risk:</b> '+Math.max(0,S.players[0].stock-DOCK_LIMIT)+'t.</p><p>Set selling minimum (Precio) and buying offer (Oferta). Highest buyer bids resolve against lowest asks. Buyers pay their full bid, sellers receive their asking price, and the bank keeps the spread. Each ship continues purchasing until full or unable to afford another tonne. Bot sellers account for the risk of dock overflow. <b>After the market, any dock stock above 2t is permanently discarded.</b></p><label>Precio <input id="ask" type="number" min="1" max="25" value="7"></label>'+(ownedShips(0).some(b=>b.zone===0&&b.cargo<b.cap)?'<label>Oferta <input id="bid" type="number" min="1" max="25" value="10"></label>':'')+'<button onclick="peru()">Reveal and clear market</button></section>';}
  if(S.phase==='marketResolve'){
   const m=S.market;
   const activeBid=m.bids[m.cursor];
@@ -695,7 +695,7 @@ function render(){
  if(S.phase==='sail')out+='<section><h2>Final step · Ship movement</h2><p>Movement concludes the round. All ships arriving at Peru or Europe trade next round. New charters depart Europe; a loaded ship in Peru may depart or wait. Bot captains consider likely cargo and European revenue, and never wait more than one extra market with guano on board. You choose whether your own ships depart.</p>'+
  (S.docksClosed?'':ownedShips(0).filter(b=>b.zone===0).map(b=>'<p>'+shipName(b)+' ('+b.cargo+'/'+b.cap+'t) <label><input type="checkbox" id="depart'+b.id+'" '+(b.cargo?'checked':'')+'> Depart Peru</label></p>').join(''))+
  '<button onclick="sail()">Move ships · End round</button></section>';
- if(S.phase==='europe')out+=euroUI();
+ if(S.phase==='manifest')out+=manifestUI();
  if(S.phase==='euroResults'||S.phase==='end'&&S.euroReport)out+=europeResultsHTML();
  if(S.exhausted)out+='<section><b>The Guano Age ends:</b> '+(S.finalSalePending?'Final European selling window.':'Peru docks closed. '+S.finalMoves+' final sea movements remaining.')+'</section>';
  if(S.phase==='end')out+='<section><h2>Game over</h2><p>The final European sales have resolved. Highest cash minus all outstanding loan debt wins.</p><h3>'+[...S.players].sort((a,b)=>playerWealth(b)-playerWealth(a)).map(x=>x.name+': '+money(playerWealth(x))+' net').join(' · ')+'</h3><button onclick="start()">Play again</button></section>';
@@ -766,7 +766,7 @@ function peru(){
    if(p.cash<target)botFinance(i,target,5,2);
   }
  }
- const ask=Math.max(1,+document.getElementById('ask').value||1),bid=Math.max(1,+document.getElementById('bid').value||1);
+ const ask=Math.max(1,+document.getElementById('ask').value||1),bid=Math.max(1,+document.getElementById('bid')?.value||1);
  const conditions=marketConditions();
  const asks=S.players.map((q,i)=>({i,price:i?botAsk(q,conditions):ask,left:q.stock})).filter(x=>x.left>0).sort((a,b)=>a.price-b.price||priority(a.i)-priority(b.i));
  const bids=S.boats.filter(b=>b.owner!==null&&b.zone===0&&b.cargo<b.cap).map(b=>({i:b.owner,id:b.id,price:b.owner===0?bid:botBid(S.players[b.owner],conditions,b)})).filter(b=>b.price>0);
@@ -856,12 +856,36 @@ function finishMarket(){
 
 function marketAll(){while(S.phase==='marketResolve')marketStep()}
 function initEurope(){
-const turns=[];for(let k=0;k<2;k++)clockwise().forEach(i=>{
-const boat=shipFor(i,k);
-if(boat&&boat.zone===2&&boat.cargo>0)turns.push({i,k,id:boat.id});
-});
-if(!turns.length){note('No loaded ships in European ports.');finishRound();return}
-S.euro={turns,cursor:0,pass:1,tokens:[]};S.phase='europe';advanceEurope();
+ const turns=[];for(let k=0;k<2;k++)clockwise().forEach(i=>{const b=shipFor(i,k);if(b&&b.zone===2&&b.cargo>0)turns.push({i,k,id:b.id});});
+ if(!turns.length){note('No loaded ships in European ports.');finishRound();return;}
+ S.euro={turns,tokens:turns.flatMap(t=>S.boats.find(b=>b.id===t.id).manifest||[])};resolveEurope();
+}
+function manifestETA(b){const z=b.zone<0?openingZone(b):b.zone;return [2,1,4,3][z];}
+function assignBotManifest(b){
+ const eta=manifestETA(b),scores=S.markets.map((m,j)=>{
+  let dist=[1];
+  for(const r of S.boats.filter(x=>x.id!==b.id&&x.owner!==null&&x.manifest&&Math.abs(manifestETA(x)-eta)<=1)){
+   const prob=r.owner===b.owner?(r.manifest.some(t=>t.dest===j&&t.type==='real')?1:0):r.manifest.some(t=>t.dest===j)?.5:0;
+   const cargo=r.cargo||r.cap,next=Array(dist.length+cargo).fill(0);
+   dist.forEach((p,k)=>{next[k]+=p*(1-prob);next[k+cargo]+=p*prob;});dist=next;
+  }
+  return {j,v:dist.reduce((s,p,k)=>s+p*Math.max(1,Math.min(25,m.price+eta)-Math.floor((m.fill+b.cap+k)/2)),0)};
+ }).sort((a,b)=>b.v-a.v);
+ b.manifest=[{i:b.owner,k:b.pawn,id:b.id,dest:scores[0].j,type:'real'},{i:b.owner,k:b.pawn,id:b.id,dest:scores[1].j,type:'bluff'}];
+}
+function beginManifest(id,resume){S.manifestPending={id,resume};S.phase='manifest';render();}
+function submitManifest(){
+ if(S.phase!=='manifest')return;
+ const {id,resume}=S.manifestPending,b=S.boats.find(x=>x.id===id);
+ const real=+document.getElementById('commitPort').value,bluff=+document.getElementById('bluffPort').value;
+ if(real===bluff||!S.markets[real]||!S.markets[bluff]){alert('Choose two different ports.');return;}
+ b.manifest=[{i:0,k:b.pawn,id,dest:real,type:'real'},{i:0,k:b.pawn,id,dest:bluff,type:'bluff'}];
+ S.manifestPending=null;S.phase=resume;
+ if(resume==='setupShips')completeOpeningSelections();else advanceCharterPicks();
+}
+function manifestUI(){
+ const b=S.boats.find(x=>x.id===S.manifestPending.id),opts=S.markets.map((m,j)=>'<option value="'+j+'">'+m.name+' · $'+m.price+'</option>').join('');
+ return '<section class="turnbox"><h2>Seal manifest '+(b.pawn===0?'A':'B')+' · '+shipName(b)+'</h2><p>Choose your actual destination and a different bluff port now. Both remain face down until this ship arrives loaded in Europe.</p><label>Commitment <select id="commitPort">'+opts+'</select></label><label>Bluff <select id="bluffPort">'+opts.replace('value="1"','value="1" selected')+'</select></label><button onclick="submitManifest()">Seal both markers</button></section>';
 }
 
 function advanceEurope(){
@@ -952,7 +976,7 @@ note(m.name+': listed $'+listed+', '+total+' tonnes unloaded into two-tonne pric
 ds.forEach(d=>{
 const gain=payout*d.b.cargo;d.result.price=payout;d.result.income=gain;S.players[d.i].cash+=gain;S.players[d.i].hasEuropeanSale=true;
 note(S.players[d.i].name+' Ship '+d.b.id+' sells '+d.b.cargo+' tonnes at '+m.name+' for $'+gain+' ($'+payout+'/tonne). Voyage ends; charter pawn released.');
-d.b.cargo=0;d.b.owner=null;d.b.pawn=null;d.b.zone=2;
+d.b.cargo=0;d.b.manifest=null;d.b.owner=null;d.b.pawn=null;d.b.zone=2;
 });
 });
 S.euroReport={round:S.round,boats,ports:portResults};S.euro=null;S.phase='euroResults';render();
