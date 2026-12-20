@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Concessions: The Guano Age — v0.10.11</title>
+<title>Concessions: The Guano Age — v0.10.12</title>
 <style>
 body{font:15px Georgia,serif;background:#eee4ce;color:#32291e;max-width:1150px;margin:auto;padding:22px}
 h1,h2{color:#583b22}button,select,input{font:inherit;padding:7px;margin:3px;border:1px solid #947b58;border-radius:4px;background:#fffaf0}
@@ -77,7 +77,7 @@ body>h1{font-size:20px;margin:7px 12px 0}body>p{font-size:10px;margin:2px 12px}b
  #rulesDialog .rules-toc{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}#rulesDialog .rules-toc a{color:#704622;background:#efe4ce;padding:5px 8px;border-radius:4px;font-size:13px}#rulesDialog table{width:100%;border-collapse:collapse;font-size:13px;margin:10px 0}#rulesDialog td,#rulesDialog th{border:1px solid #c8b18b;padding:6px;text-align:left}#rulesDialog .rules-section{scroll-margin-top:8px}
 </style>
 <h1>Concessions <small>— The Guano Age</small></h1>
-<p><strong>Version 0.10.11 · Build 053</strong> · 1 human vs 2–5 bots · five-player default · $40 cash · hidden concession draws · automatic 1t per active concession · variable duration · $2/t concessions · 2t dock · 3 European ports · sharper bot port choices.</p>
+<p><strong>Version 0.10.12 · Build 054</strong> · 1 human vs 2–5 bots · five-player default · $40 cash · hidden concession draws · automatic 1t per active concession · variable duration · $2/t concessions · 2t dock · 3 European ports · sharper bot port choices.</p>
 <section><label>Players <select id="count"><option>3</option><option>4</option><option selected>5</option><option>6</option></select></label><button onclick="start()">New game</button><button type="button" id="rulesButton" onclick="document.getElementById('rulesDialog').showModal()" aria-haspopup="dialog" aria-controls="rulesDialog">📜 Rules</button><span id="status"></span></section>
 
 <dialog id="rulesDialog" aria-labelledby="rulesTitle">
@@ -88,7 +88,7 @@ body>h1{font-size:20px;margin:7px 12px 0}body>p{font-size:10px;margin:2px 12px}b
 
 
 
- <div class="rules-body"><p class="rules-lead">Complete rules · 3–6 merchants · Build 053</p><nav class="rules-toc" aria-label="Rulebook contents"><a href="#rule0">Object of the game</a><a href="#rule1">1. Setup</a><a href="#rule2">2. Round sequence and production</a><a href="#rule3">3. The Peruvian Exchange</a><a href="#rule4">4. Purchasing concessions</a><a href="#rule5">5. European commitments and sales</a><a href="#rule6">6. Charter auction</a><a href="#rule7">7. Ship movement</a><a href="#rule8">8. Bank and loans</a><a href="#rule9">9. End of the Guano Age</a><a href="#rule10">10. Online controls</a></nav><div class="rules-section" id="rule0"><h3>Object of the game</h3><div>Build a profitable guano merchant house by acquiring Peruvian concessions, selling guano at the docks, chartering ships and delivering cargo to Europe. The winner has the highest cash balance minus outstanding debt at the end of the game.</div></div><div class="rules-section" id="rule1"><h3>1. Setup</h3><div>Choose 3–6 players (five is the primary design). Each merchant starts with $40, two charter pawns (A and B), or three (A, B and C) in a three-player game, no debt, no guano and no concessions. Use one shared bank, guano supply, concession deck, fleet and three European markets. Each pawn has a matching commitment and bluff marker. In the online game Yellow starts; First Player order proceeds clockwise.
+ <div class="rules-body"><p class="rules-lead">Complete rules · 3–6 merchants · Build 054</p><nav class="rules-toc" aria-label="Rulebook contents"><a href="#rule0">Object of the game</a><a href="#rule1">1. Setup</a><a href="#rule2">2. Round sequence and production</a><a href="#rule3">3. The Peruvian Exchange</a><a href="#rule4">4. Purchasing concessions</a><a href="#rule5">5. European commitments and sales</a><a href="#rule6">6. Charter auction</a><a href="#rule7">7. Ship movement</a><a href="#rule8">8. Bank and loans</a><a href="#rule9">9. End of the Guano Age</a><a href="#rule10">10. Online controls</a></nav><div class="rules-section" id="rule0"><h3>Object of the game</h3><div>Build a profitable guano merchant house by acquiring Peruvian concessions, selling guano at the docks, chartering ships and delivering cargo to Europe. The winner has the highest cash balance minus outstanding debt at the end of the game.</div></div><div class="rules-section" id="rule1"><h3>1. Setup</h3><div>Choose 3–6 players (five is the primary design). Each merchant starts with $40, two charter pawns (A and B), or three (A, B and C) in a three-player game, no debt, no guano and no concessions. Use one shared bank, guano supply, concession deck, fleet and three European markets. Each pawn has a matching commitment and bluff marker. In the online game Yellow starts; First Player order proceeds clockwise.
 <table><thead><tr><th>Players</th><th>Fleet capacities (tonnes)</th><th>European ports</th></tr></thead><tbody><tr><td>3</td><td>3, 4, 4, 5, 5, 6, 6, 7</td><td>Liverpool, Le Havre, Hamburg</td></tr><tr><td>4</td><td>4, 4, 5, 5, 6, 6, 7</td><td>Liverpool, Hamburg, Antwerp</td></tr><tr><td>5</td><td>3, 3, 4, 4, 4, 5, 5, 6, 6</td><td>Liverpool, Hamburg, Rotterdam</td></tr><tr><td>6</td><td>3, 3, 4, 4, 4, 5, 5, 6, 6, 7</td><td>Liverpool, Hamburg, Rotterdam</td></tr></tbody></table>
 Set each port to $13 with no partially filled price level. Shuffle all 21 concession cards: five 3-tonne, six 4-tonne, six 5-tonne and four 6-tonne cards. Their respective costs are $6, $8, $10 and $12.
 <ol><li>In First Player order, each merchant must purchase one concession using the draw procedure in section 4.</li><li>In the same order, each chooses one unclaimed ship free of charge, assigns pawn A and places its European manifest (section 5). All remaining pawns stay free.</li><li>Place every ship, chartered or not, according to capacity: 3t in Peru, 4t in South Atlantic, 5t in Europe, 6t in North Atlantic for three, five or six players; the additional 7t ship at three or six players also starts in North Atlantic. For four players, place 4t ships in Peru, 5t in South Atlantic, 6t in Europe and 7t in North Atlantic. All holds start empty.</li><li>Begin round 1 with production.</li></ol></div></div><div class="rules-section" id="rule2"><h3>2. Round sequence and production</h3><div><ol><li>Automatic production.</li><li>Peru exchange, then discard excess dock stock.</li><li>Concession purchases and endgame check.</li><li>European deliveries.</li><li>Charter auction.</li><li>Ship movement, rotate First Player and recover European prices.</li></ol>Every active concession produces exactly one tonne at the start of each round. Reduce its remaining reserve by one and add one tonne to its owner's dock. Turn exhausted concessions sideways. There is no extraction choice or limit on active concessions. Stock carried from the previous round is added to new production. The two-tonne dock limit applies only after the Peru exchange.</div></div><div class="rules-section" id="rule3"><h3>3. The Peruvian Exchange</h3><div>Each merchant with stock secretly sets a positive whole-dollar asking price per tonne (white die, inward). Each merchant with a chartered ship in Peru with free capacity sets a positive whole-dollar buying bid (black die, outward). Reveal together. In the online game the human uses one bid for all ships; bots may price ships separately.
@@ -220,6 +220,13 @@ function completeConcessionSetup(){
 function botAdditionalConcession(i){
  const p=S.players[i],active=p.concessions.filter(c=>c.remaining>0).length;
  if(S.concessionDeckClosed||!unownedConcessionCount()||p.cash<3*CONCESSION_COST_PER_TONNE+10)return false;
+ if(S.players.length===3){
+  const nextOutput=S.players.reduce((n,q)=>n+q.concessions.filter(c=>c.remaining>0).length,0);
+  const nextStock=S.players.reduce((n,q)=>n+q.stock,0);
+  const inbound=S.boats.filter(b=>b.owner!==null&&(b.zone===0||b.zone===3)).reduce((n,b)=>n+b.cap-b.cargo,0);
+  const target=Math.max(7,Math.min(10,Math.ceil(inbound*.75)-nextStock));
+  return active<2||(active<4&&nextOutput<target);
+ }
  const totalActive=activeConcessionCount();
  const futureShips=S.boats.filter(b=>b.owner!==null&&(b.zone===0||b.zone===3)&&b.cargo<b.cap);
  const nearCapacity=futureShips.reduce((n,b)=>n+b.cap-b.cargo,0);
@@ -229,7 +236,7 @@ function botAdditionalConcession(i){
 }
 function botPickOfferedConcession(i){
  const p=S.players[i],o=S.concessionOffer;
- const choices=(o?o.choices:[]).filter(c=>c.fee<=p.cash-10).sort((a,b)=>Math.abs(a.qty-4)-Math.abs(b.qty-4)||a.id-b.id);
+ const choices=(o?o.choices:[]).filter(c=>c.fee<=p.cash-10).sort((a,b)=>(S.players.length===3?b.qty-a.qty:Math.abs(a.qty-4)-Math.abs(b.qty-4))||a.id-b.id);
  return choices[0]?.id??null;
 }
 
