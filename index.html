@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Concessions: The Guano Age — v0.10.28</title>
+<title>Concessions: The Guano Age — v0.10.29</title>
 <style>
 body{font:15px Georgia,serif;background:#eee4ce;color:#32291e;max-width:1150px;margin:auto;padding:22px}
 h1,h2{color:#583b22}button,select,input{font:inherit;padding:7px;margin:3px;border:1px solid #947b58;border-radius:4px;background:#fffaf0}
@@ -155,7 +155,7 @@ body>p{margin:2px 0;font-size:10px}
 @media(max-width:700px){.tabletop.atlas{gap:4px}.atlas .europe-column .port{padding:4px;font-size:11px}.atlas .europe-column .port p{font-size:13px}.atlas .europe-column .port-grid{grid-template-rows:repeat(3,minmax(45px,1fr))}.atlas .vesselgrid{grid-template-columns:repeat(auto-fit,minmax(48px,1fr))}}
 #trainingDialog{width:min(920px,94vw);max-height:92dvh;overflow:auto;background:#f1e2bd;color:#392d20;border:3px double #ad8a53;padding:12px;border-radius:8px}#trainingDialog::backdrop{background:#102e38bb}.learn-button{background:#355d43;color:white}.training-head,.training-nav{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}.training-progress{display:flex;gap:4px;margin:8px 0}.training-progress button{flex:1;padding:4px}.training-progress .selected{background:#b88b40;color:#fff}.training-example{padding:10px;background:#fff8e8;border:1px solid #b99b64;border-radius:5px}.training-example button,.training-nav button{margin:3px}.training-feedback{padding:8px;background:#e0e9d8;border-left:4px solid #648775;margin:8px 0}.training-board{background:#173e48;padding:5px;border-radius:5px}.training-board .atlas{height:auto;max-height:none}.training-board .atlas .exchange svg{max-width:280px!important}.training-board .atlas .port{font-size:12px;padding:5px}.training-board .atlas .port p{font-size:14px}.training-board .atlas .ship-piece{height:28px}.training-board .atlas .port-grid{grid-template-rows:auto}.training-board .atlas .zonehead{font-size:13px}.training-board .atlas .zone{overflow:visible}.training-board .atlas .exchange{flex:none}.training-board .atlas .europe-column .europe{flex:none}#trainingDialog{width:min(1100px,96vw);padding:8px}.training-instruction{position:sticky;top:0;z-index:5;background:#f1e2bd;padding:5px;border-bottom:1px solid #ad8a53}.training-instruction h2{margin:2px 0;font-size:18px}.training-instruction p{margin:4px 0}.training-progress{height:5px;background:#c9b28a}.training-progress i{background:#355d43;display:block}.training-focus{outline:3px solid #f0c04d!important;outline-offset:-3px;box-shadow:0 0 12px #e8b63c!important}.training-concession{padding:5px;background:#fff8e8;margin:4px 0}.training-board .atlas .exchange svg{max-width:360px!important}.training-board .mydash{display:flex;flex-wrap:wrap;gap:8px;color:#392d20;background:#ead9b5;padding:5px}.training-instruction input{width:55px}.training-instruction button{padding:7px 12px}.training-feedback{margin:3px 0 8px;padding:5px 8px;background:#dce8ec;border-left:4px solid #5686ba}.training-feedback b{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:#355a70}.training-instruction h2{margin-top:6px}</style>
 <h1>Concessions <small>— The Guano Age</small></h1>
-<p><strong>Version 0.10.28 · Build 070</strong> · 1 human vs 2–5 bots · five-player default · $40 cash · hidden concession draws · automatic 1t per active concession · variable duration · $2/t concessions · 2t dock · 3 European ports · sharper bot port choices.</p>
+<p><strong>Version 0.10.29 · Build 071</strong> · 1 human vs 2–5 bots · five-player default · $40 cash · hidden concession draws · automatic 1t per active concession · variable duration · $2/t concessions · 2t dock · 3 European ports · sharper bot port choices.</p>
 <section><label>Players <select id="count"><option>3</option><option>4</option><option selected>5</option><option>6</option></select></label><button class="learn-button" onclick="openTraining()">Learn to Play</button><button onclick="start()">New game</button><button type="button" id="rulesButton" onclick="document.getElementById('rulesDialog').showModal()" aria-haspopup="dialog" aria-controls="rulesDialog">📜 Rules</button><span id="status"></span></section>
 
 <dialog id="trainingDialog" aria-label="Learn to Play"><div id="trainingContent"></div></dialog><dialog id="rulesDialog" aria-labelledby="rulesTitle">
@@ -166,7 +166,7 @@ body>p{margin:2px 0;font-size:10px}
 
 
 
- <div class="rules-body"><p class="rules-lead">Complete rules · 3–6 merchants · Build 070</p><nav class="rules-toc" aria-label="Rulebook contents"><a href="#rule0">Object of the game</a><a href="#rule1">1. Setup</a><a href="#rule2">2. Round sequence and production</a><a href="#rule3">3. The Peruvian Exchange</a><a href="#rule4">4. Purchasing concessions</a><a href="#rule5">5. European commitments and sales</a><a href="#rule6">6. Charter auction</a><a href="#rule7">7. Ship movement</a><a href="#rule8">8. Bank and loans</a><a href="#rule9">9. End of the Guano Age</a><a href="#rule10">10. Online controls</a></nav><div class="rules-section" id="rule0"><h3>Object of the game</h3><div>Build a profitable guano merchant house by acquiring Peruvian concessions, selling guano at the docks, chartering ships and delivering cargo to Europe. The winner has the highest cash balance minus outstanding debt at the end of the game.</div></div><div class="rules-section" id="rule1"><h3>1. Setup</h3><div>Choose 3–6 players (five is the primary design). Each merchant starts with $40, two charter pawns (A and B), or three (A, B and C) in a three-player game, no debt, no guano and no concessions. Use one shared bank, guano supply, concession deck, fleet and three European markets. Each pawn has a matching commitment and bluff marker. In the online game Yellow starts; First Player order proceeds clockwise.
+ <div class="rules-body"><p class="rules-lead">Complete rules · 3–6 merchants · Build 071</p><nav class="rules-toc" aria-label="Rulebook contents"><a href="#rule0">Object of the game</a><a href="#rule1">1. Setup</a><a href="#rule2">2. Round sequence and production</a><a href="#rule3">3. The Peruvian Exchange</a><a href="#rule4">4. Purchasing concessions</a><a href="#rule5">5. European commitments and sales</a><a href="#rule6">6. Charter auction</a><a href="#rule7">7. Ship movement</a><a href="#rule8">8. Bank and loans</a><a href="#rule9">9. End of the Guano Age</a><a href="#rule10">10. Online controls</a></nav><div class="rules-section" id="rule0"><h3>Object of the game</h3><div>Build a profitable guano merchant house by acquiring Peruvian concessions, selling guano at the docks, chartering ships and delivering cargo to Europe. The winner has the highest cash balance minus outstanding debt at the end of the game.</div></div><div class="rules-section" id="rule1"><h3>1. Setup</h3><div>Choose 3–6 players (five is the primary design). Each merchant starts with $40, two charter pawns (A and B), or three (A, B and C) in a three-player game, no debt, no guano and no concessions. Use one shared bank, guano supply, concession deck, fleet and three European markets. Each pawn has a matching commitment and bluff marker. In the online game Yellow starts; First Player order proceeds clockwise.
 <table><thead><tr><th>Players</th><th>Fleet capacities (tonnes)</th><th>European ports</th></tr></thead><tbody><tr><td>3</td><td>3, 4, 4, 5, 5, 6, 6, 7</td><td>Liverpool, Le Havre, Hamburg</td></tr><tr><td>4</td><td>4, 4, 5, 5, 6, 6, 7</td><td>Liverpool, Hamburg, Antwerp</td></tr><tr><td>5</td><td>3, 3, 4, 4, 4, 5, 5, 6, 6</td><td>Liverpool, Hamburg, Rotterdam</td></tr><tr><td>6</td><td>3, 3, 4, 4, 4, 5, 5, 6, 6, 7</td><td>Liverpool, Hamburg, Rotterdam</td></tr></tbody></table>
 Set each port to $13 with no partially filled price level. Shuffle all 21 concession cards: five 3-tonne, six 4-tonne, six 5-tonne and four 6-tonne cards. Their respective costs are $6, $8, $10 and $12.
 <ol><li>In First Player order, each merchant must purchase one concession using the draw procedure in section 4.</li><li>In the same order, each chooses one unclaimed ship free of charge, assigns pawn A and places its European manifest (section 5). All remaining pawns stay free.</li><li>Place every ship, chartered or not, according to capacity: 3t in Peru, 4t in South Atlantic, 5t in Europe, 6t in North Atlantic for three, five or six players; the additional 7t ship at three or six players also starts in North Atlantic. For four players, place 4t ships in Peru, 5t in South Atlantic, 6t in Europe and 7t in North Atlantic. All holds start empty.</li><li>Begin round 1 with production.</li></ol></div></div><div class="rules-section" id="rule2"><h3>2. Round sequence and production</h3><div><ol><li>South Atlantic concession purchases (one per chartered ship there).</li><li>Automatic production, including newly purchased concessions.</li><li>Peru exchange, then discard excess dock stock and check endgame.</li><li>North Atlantic: in First Player order, each loaded chartered ship may secretly swap its existing Commit and Bluff or retain them. Then resolve European deliveries.</li><li>Charter auction.</li><li>Ship movement, rotate First Player and recover European prices.</li></ol>Every active concession produces exactly one tonne at the start of each round. Reduce its remaining reserve by one and add one tonne to its owner's dock. Keep purchased concessions face down to other merchants. Only their owner may inspect their duration and remaining reserves. Turn exhausted concessions sideways. There is no extraction choice or limit on active concessions. Stock carried from the previous round is added to new production. The two-tonne dock limit applies only after the Peru exchange.</div></div><div class="rules-section" id="rule3"><h3>3. The Peruvian Exchange</h3><div>Each merchant with stock secretly sets a positive whole-dollar asking price per tonne (white die, inward). Each merchant with a chartered ship in Peru with free capacity sets a positive whole-dollar buying bid (black die, outward). Reveal together. Every merchant uses exactly one purchase die for all their ships in Peru, including automated merchants.
@@ -577,7 +577,8 @@ function botCharterBid(i,ships){
  const idle=ownedShips(i).length===0;
  const reserve=Math.max(9,Math.ceil(best.load*best.cargoPrice));
  if(p.hasEuropeanSale&&p.cash<reserve&&(p.loans||0)<5)botFinance(i,reserve,5,2);
- const fraction=.22+.23*scarcity+(idle?.12:0)+Math.random()*.13;
+ const concessionNeed=!S.concessionDeckClosed&&!p.concessions.some(c=>c.remaining>0);
+ const fraction=.22+.23*scarcity+(idle?.12:0)+(concessionNeed?.12:0)+Math.random()*.13;
  return Math.max(0,Math.min(Math.floor(p.cash-reserve),Math.floor(best.profit*.75),Math.round(best.profit*fraction+advantage*.2)));
 }
 
@@ -863,7 +864,7 @@ function botAsk(q,c){
  const ceiling=Math.max(1,c.maxPurchasePrice);
  const scarcity=Math.max(-4,Math.min(4,Math.round(3*Math.log2(Math.max(.125,ratio)))));
  const urgency=ratio>=1?0:q.cash<12?2:q.cash<25?1:0;
- const discount=ratio>=1.5?0:Math.min(4,overflow+failed);
+ const discount=Math.min(5,failed+ (ratio>=1.5?0:overflow));
  const target=Math.round(ceiling*.58)+scarcity-urgency-discount;
  return Math.max(1,Math.min(ceiling,Math.max(1,c.typicalBudget),target));
 }
@@ -890,14 +891,14 @@ function botVoyageForecast(boat,c){
  const load=boat.cargo+extra;
  const payout=botCommittedPayout(boat,load);
  const margin=Math.max(2,Math.ceil(payout*.2));
- const ceiling=Math.floor((load*(payout-margin)-(boat.charterCost||0)-(boat.cargoCost||0))/extra);
+ const ceiling=Math.max(0,payout-Math.max(1,Math.floor(margin/2)));
  return {extra,load,payout,margin,ceiling};
 }
 function botBid(q,c,boat){
  if(!boat||q.cash<1||c.supply===0)return 0;
  const f=botVoyageForecast(boat,c);
  const affordable=Math.floor(q.cash/f.extra);
- const target=Math.max(1,Math.floor(f.payout*.58)-Math.max(-4,Math.min(4,Math.round(3*Math.log2((c.supply+1)/(c.capacity+1)))))+Math.min(4,boat.failedBuys||0));
+ const target=Math.max(1,Math.floor(f.payout*.58)-Math.max(-4,Math.min(4,Math.round(3*Math.log2((c.supply+1)/(c.capacity+1)))))+Math.min(8,2*(boat.failedBuys||0)));
  return Math.max(0,Math.min(25,f.ceiling,affordable,target));
 }
 
@@ -907,8 +908,8 @@ function botSharedBid(i,c,boats){
  const forecasts=boats.map(b=>botVoyageForecast(b,c));
  const total=forecasts.reduce((n,f)=>n+f.extra,0);
  const affordable=Math.floor(S.players[i].cash/Math.max(1,Math.min(c.supply,total)));
- const target=Math.round(boats.reduce((n,b,k)=>n+forecasts[k].extra*Math.max(1,Math.floor(forecasts[k].payout*.58)-Math.max(-4,Math.min(4,Math.round(3*Math.log2((c.supply+1)/(c.capacity+1)))))+Math.min(4,b.failedBuys||0)),0)/total);
- return Math.max(0,Math.min(25,affordable,target,...forecasts.map(f=>f.ceiling)));
+ const target=Math.round(boats.reduce((n,b,k)=>n+forecasts[k].extra*Math.max(1,Math.floor(forecasts[k].payout*.58)-Math.max(-4,Math.min(4,Math.round(3*Math.log2((c.supply+1)/(c.capacity+1)))))+Math.min(8,2*(b.failedBuys||0))),0)/total);
+ return Math.max(0,Math.min(25,affordable,target,Math.floor(forecasts.reduce((n,f)=>n+f.extra*f.ceiling,0)/total)));
 }
 
 function botCoordinatedAsk(q,c,bid){
@@ -925,8 +926,8 @@ function peru(){
    const space=open.reduce((sum,b)=>sum+b.cap-b.cargo,0);
    if(!space)continue;
    const bestEurope=Math.max(...open.map(b=>botCommittedPayout(b,Math.min(b.cap,b.cargo+2))));
-   const prudentUnitCost=Math.max(1,Math.min(7,bestEurope-7));
-   const target=Math.min(space,2)*prudentUnitCost;
+   const prudentUnitCost=Math.max(1,Math.min(12,bestEurope-2));
+   const target=Math.min(space,Math.max(1,Math.min(2,supply)))*prudentUnitCost;
    if(p.cash<target)botFinance(i,target,5,2);
   }
  }
@@ -1240,7 +1241,8 @@ function botShouldDepartPeru(boat){
  const europePerTonne=botCommittedPayout(boat,boat.cargo);
  const incrementalProfit=affordableExtra*Math.max(0,europePerTonne-8);
  // Waiting costs one European selling turn and delays the next Atlantic voyage.
- const delayCost=5+boat.cargo*europePerTonne*.42;
+ const concessionValue=!S.concessionDeckClosed&&unownedConcessionCount()>0?(owner.concessions.some(c=>c.remaining>0)?3:8):0;
+ const delayCost=5+boat.cargo*europePerTonne*.42+concessionValue;
  return incrementalProfit<=delayCost;
 }
 function sail(){
