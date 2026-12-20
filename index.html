@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Concessions: The Guano Age — v0.10.3</title>
+<title>Concessions: The Guano Age — v0.10.4</title>
 <style>
 body{font:15px Georgia,serif;background:#eee4ce;color:#32291e;max-width:1150px;margin:auto;padding:22px}
 h1,h2{color:#583b22}button,select,input{font:inherit;padding:7px;margin:3px;border:1px solid #947b58;border-radius:4px;background:#fffaf0}
@@ -62,7 +62,7 @@ small{color:#685b49}.ship{display:inline-block;padding:5px;background:#e8dcc4;ma
 @media(max-width:600px){.opening-fleet{grid-template-columns:repeat(2,minmax(0,1fr))}.opening-vessel{padding:7px}.opening-vessel button{font-size:13px}}
 </style>
 <h1>Concessions <small>— The Guano Age</small></h1>
-<p><strong>Version 0.10.3 · Build 045</strong> · 1 human vs 2–4 bots · five-player default · $40 cash · hidden concession draws · automatic 1t per active concession · variable duration · $2/t concessions · 2t dock · 3 European ports · sharper bot port choices.</p>
+<p><strong>Version 0.10.4 · Build 046</strong> · 1 human vs 2–4 bots · five-player default · $40 cash · hidden concession draws · automatic 1t per active concession · variable duration · $2/t concessions · 2t dock · 3 European ports · sharper bot port choices.</p>
 <section><label>Players <select id="count"><option>3</option><option>4</option><option selected>5</option></select></label><button onclick="start()">New game</button><button type="button" id="rulesButton" onclick="document.getElementById('rulesDialog').showModal()" aria-haspopup="dialog" aria-controls="rulesDialog">📜 Rules</button><span id="status"></span></section>
 
 <dialog id="rulesDialog" aria-labelledby="rulesTitle">
@@ -91,7 +91,7 @@ small{color:#685b49}.ship{display:inline-block;padding:5px;background:#e8dcc4;ma
   <div class="rules-section"><h3>2. Peru market and dock limit</h3>
    <ul>
     <li>Merchants with dock stock announce a minimum asking price (<strong>Precio</strong>); buyers with chartered ships at Peru submit their offers (<strong>Oferta</strong>). Highest buyer bids resolve against the cheapest qualifying sellers. The buyer pays their full bid and the seller receives only their ask; the bank retains the difference (the <strong>bank spread</strong>). A ship continues buying from additional qualifying sellers at its original bid until full, no offers match, or it cannot finance another tonne.</li>
-    <li>Ships purchase only what fits their holds and the owner's cash. <strong>Buyer pays bid; seller receives ask; bank keeps the rest.</strong> For example: ask $1 and bid $15 means buyer pays $15, seller gets $1, bank keeps $14 per tonne. This applies even when a merchant buys their own guano. A low ask wins priority but sacrifices revenue; a high bid wins priority but costs more. A ship may buy from several sellers. Bots can borrow for profitable additional purchases; the human may borrow before the next purchase resolves.</li>
+    <li>Ships purchase only what fits their holds and the owner's cash. <strong>Buyer pays bid; seller receives ask; bank keeps the rest.</strong> For example: ask $1 and bid $15 means buyer pays $15, seller gets $1, bank keeps $14 per tonne. This applies even when a merchant buys their own guano. A low ask wins priority but sacrifices revenue; a high bid wins priority but costs more. A ship may buy from several sellers. Highest purchase bids tie clockwise from First Player; lowest sale offers tie clockwise starting immediately after the buyer, with self-purchases last. Bots can borrow for profitable additional purchases; the human may borrow before the next purchase resolves.</li>
     <li><strong>After all purchases finish, each merchant may retain at most 2 tonnes on the dock.</strong> Any unsold excess is immediately and permanently discarded. Bots consider this risk when setting their asking prices: guano likely to be discarded motivates more competitive offers.</li>
    </ul>
   </div>
@@ -676,7 +676,7 @@ function render(){
  if(!S)return;
  const p=S.players[0],a=document.getElementById('app');
  document.getElementById('status').textContent=' Round '+S.round+' · '+S.phase;
- let out='<section><h2>Turn Order</h2><p><b>First Player marker:</b> <span style="color:'+colors[S.firstPlayer]+';font-weight:bold">◆ '+S.players[S.firstPlayer].name+'</span> · Clockwise: '+clockwise().map(i=>(i===S.firstPlayer?'◆ ':'')+S.players[i].name).join(' → ')+'</p><small>Peru seller ties: earlier in turn order first. Buyer ties: later in turn order first. Charter ties: earlier in turn order first.</small></section>'+financeHTML()+
+ let out='<section><h2>Turn Order</h2><p><b>First Player marker:</b> <span style="color:'+colors[S.firstPlayer]+';font-weight:bold">◆ '+S.players[S.firstPlayer].name+'</span> · Clockwise: '+clockwise().map(i=>(i===S.firstPlayer?'◆ ':'')+S.players[i].name).join(' → ')+'</p><small>Peru buyer ties: clockwise from First Player. Seller ties: clockwise from the buyer, own dock last. Charter ties: earlier in turn order first.</small></section>'+financeHTML()+
  '<section><h2>Merchant Houses</h2><p>Concessions automatically produce 1t per active card each round. <b>No fixed round limit.</b> Peru closes only when no active concessions remain, or the concession deck is exhausted and at most one is still active.</p><p><b>Concession clock:</b> '+unownedConcessionCount()+' unowned cards · '+S.concessionDeck.length+' in draw pile · '+S.concessionDiscards.length+' in discards · '+activeConcessionCount()+' active concessions. When Peru closes, two final ship movements and the last European sale remain.</p><div class="grid">'+S.players.map((x,i)=>'<div class="player" style="border-top:5px solid '+colors[i]+'"><b>'+x.name+'</b><p>Cash '+money(x.cash)+' · Debt '+money(x.debt||0)+' ('+(x.loans||0)+' notes) · Dock stock '+x.stock+'t · Wasted '+x.discardedTotal+'t · Active concessions '+x.concessions.filter(c=>c.remaining>0).length+'</p>'+concessionHoldings(x) +ships(x,i)+'</div>').join('')+'</div></section>';
  if(S.lastProduction)out+='<section><h2>Automatic production · Round '+S.lastProduction.round+'</h2><p>'+S.players.map((x,i)=>x.name+': <b>'+S.lastProduction.byPlayer[i]+'t</b>').join(' · ')+'</p></section>';
  if(S.players[0].concessions.length)out+=reserveScreenHTML();
@@ -791,15 +791,20 @@ function peru(){
  const conditions=marketConditions();
  const asks=S.players.map((q,i)=>({i,price:i?botAsk(q,conditions):ask,left:q.stock})).filter(x=>x.left>0).sort((a,b)=>a.price-b.price||priority(a.i)-priority(b.i));
  const bids=S.boats.filter(b=>b.owner!==null&&b.zone===0&&b.cargo<b.cap).map(b=>({i:b.owner,id:b.id,price:b.owner===0?bid:botBid(S.players[b.owner],conditions,b)})).filter(b=>b.price>0);
- bids.sort((a,b)=>b.price-a.price||priority(b.i)-priority(a.i)||a.id-b.id);
+ bids.sort((a,b)=>b.price-a.price||priority(a.i)-priority(b.i)||a.id-b.id);
  S.market={asks,bids,cursor:0,sales:0,bankSpread:0,history:[],openingStock:S.players.map(p=>p.stock),openingCargo:Object.fromEntries(S.boats.filter(b=>b.owner!==null&&b.zone===0&&b.cargo<b.cap).map(b=>[b.id,b.cargo]))};S.phase='marketResolve';
  note('Peru offers revealed: '+asks.map(x=>S.players[x.i].name+' asks $'+x.price).join('; '));render();
 }
 
+function marketSeller(m,b){
+ const n=S.players.length;
+ const distance=i=>(i-b.i+n-1)%n;
+ return m.asks.filter(x=>x.left>0&&x.price<=b.price).sort((a,b)=>a.price-b.price||distance(a.i)-distance(b.i))[0]||null;
+}
 function marketNextText(){
  const m=S.market,b=m.bids[m.cursor];if(!b)return 'Market complete.';
  const boat=S.boats.find(x=>x.id===b.id),buyer=S.players[b.i];
- const sell=m.asks.find(x=>x.left>0&&x.price<=b.price);
+ const sell=marketSeller(m,b);
  if(boat.cargo>=boat.cap)return buyer.name+' Ship '+b.id+' is full.';
  if(!sell)return buyer.name+' Ship '+b.id+' has no eligible seller at $'+b.price+'.';
  const finance=buyer.cash<b.price?(b.i===0?' Borrow before continuing if you want to fill the hold.':' Bot may finance the next tonne if worthwhile.'):'';
@@ -816,7 +821,7 @@ function marketStep(){
  const m=S.market,b=m.bids[m.cursor];
  if(!b){finishMarket();return;}
  const buyer=S.players[b.i],boat=S.boats.find(x=>x.id===b.id);
- const sell=boat.cargo<boat.cap?m.asks.find(x=>x.left>0&&x.price<=b.price):null;
+ const sell=boat.cargo<boat.cap?marketSeller(m,b):null;
  const buyerCost=b.price;
  if(sell&&buyer.cash<buyerCost&&b.i!==0){
   const bestEuropean=Math.max(...S.markets.map(p=>p.price-Math.floor((p.fill+boat.cargo+1)/2)));
