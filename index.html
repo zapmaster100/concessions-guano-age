@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Concessions: The Guano Age — v0.10.4</title>
+<title>Concessions: The Guano Age — v0.10.5</title>
 <style>
 body{font:15px Georgia,serif;background:#eee4ce;color:#32291e;max-width:1150px;margin:auto;padding:22px}
 h1,h2{color:#583b22}button,select,input{font:inherit;padding:7px;margin:3px;border:1px solid #947b58;border-radius:4px;background:#fffaf0}
@@ -62,7 +62,7 @@ small{color:#685b49}.ship{display:inline-block;padding:5px;background:#e8dcc4;ma
 @media(max-width:600px){.opening-fleet{grid-template-columns:repeat(2,minmax(0,1fr))}.opening-vessel{padding:7px}.opening-vessel button{font-size:13px}}
 </style>
 <h1>Concessions <small>— The Guano Age</small></h1>
-<p><strong>Version 0.10.4 · Build 046</strong> · 1 human vs 2–4 bots · five-player default · $40 cash · hidden concession draws · automatic 1t per active concession · variable duration · $2/t concessions · 2t dock · 3 European ports · sharper bot port choices.</p>
+<p><strong>Version 0.10.5 · Build 047</strong> · 1 human vs 2–4 bots · five-player default · $40 cash · hidden concession draws · automatic 1t per active concession · variable duration · $2/t concessions · 2t dock · 3 European ports · sharper bot port choices.</p>
 <section><label>Players <select id="count"><option>3</option><option>4</option><option selected>5</option></select></label><button onclick="start()">New game</button><button type="button" id="rulesButton" onclick="document.getElementById('rulesDialog').showModal()" aria-haspopup="dialog" aria-controls="rulesDialog">📜 Rules</button><span id="status"></span></section>
 
 <dialog id="rulesDialog" aria-labelledby="rulesTitle">
@@ -672,6 +672,23 @@ return '<div class="player manifest-card" style="border-top-color:'+colors[b.i]+
 return '<section><h2>Europe — Round '+report.round+' Results</h2><p>Unloading ends each voyage; the empty ship is offered for a new charter after these results and before movement.</p><div class="euro-totals"><b>European sale revenue:</b> '+totals.map(t=>t.name+' <b>$'+t.income+'</b>').join(' · ')+'</div>'+(clearings?'<h3>Port clearing prices</h3><div class="port-grid">'+clearings+'</div>':'')+'<h3>Boat-by-boat manifests</h3><div class="grid">'+cards+'</div>'+(S.phase==='euroResults'?'<p><button onclick="finishRound()">Continue to '+(S.docksClosed?'final movement':'ship auction')+'</button></p>':'')+'</section>';
 }
 
+function circularDocksHTML(){
+ const n=S.players.length,m=S.phase==='marketResolve'?S.market:null,active=m?.bids[m.cursor],seller=active&&marketSeller(m,active);
+ const point=(r,a)=>[260+r*Math.cos(a),260+r*Math.sin(a)];
+ const die=(x,y,v,black,highlight)=>'<g transform="translate('+x+' '+y+')"><polygon points="0,-23 20,-12 20,12 0,23 -20,12 -20,-12" fill="'+(black?'#171717':'#fff')+'" stroke="'+(highlight?'#e8b63c':'#777')+'" stroke-width="'+(highlight?4:1.5)+'"/><path d="M0 -23 L-12 -8 L12 -8 Z M-20 -12 L-12 -8 L0 16 L-20 12 M20 -12 L12 -8 L0 16 L20 12" fill="none" stroke="'+(black?'#555':'#ccc')+'"/><text y="5" text-anchor="middle" font-size="17" font-weight="bold" fill="'+(black?'white':'black')+'">'+v+'</text></g>';
+ let svg='<svg viewBox="0 0 520 520" style="width:100%;max-width:620px;display:block;margin:auto" role="img" aria-label="Circular Peruvian docks, white sell dice inside and black buy dice outside">';
+ S.players.forEach((p,i)=>{
+  const a=-Math.PI/2+i*2*Math.PI/n,d=Math.PI/n,u=point(151,a-d),v=point(151,a+d),label=point(111,a),holder=point(197,a),sellPos=point(177,a),buyPos=point(225,a);
+  svg+='<path d="M260 260 L'+u.join(' ')+' A151 151 0 0 1 '+v.join(' ')+' Z" fill="'+colors[i]+'" fill-opacity=".72" stroke="#f5ead4" stroke-width="2"/>';
+  svg+='<text x="'+label[0]+'" y="'+label[1]+'" text-anchor="middle" font-size="13" font-weight="bold" fill="#171717">'+p.name.split(' ')[0]+' · '+p.stock+'t</text>';
+  for(let k=0;k<Math.min(p.stock,15);k++){let q=point(75+Math.floor(k/5)*13,a+(k%5-2)*.16);svg+='<rect x="'+(q[0]-5)+'" y="'+(q[1]-5)+'" width="10" height="10" rx="1" fill="#b98b50" stroke="#634522"/>';}
+  const ask=m?.asks.find(x=>x.i===i&&x.left>0),bids=m?m.bids.slice(m.cursor).filter(x=>x.i===i&&S.boats.some(b=>b.id===x.id&&b.cargo<b.cap)):[];
+  if(ask||bids.length){svg+='<rect x="'+(holder[0]-26)+'" y="'+(holder[1]-49)+'" width="52" height="98" rx="8" fill="'+colors[i]+'" stroke="#6e604c" transform="rotate('+(a*180/Math.PI+90)+' '+holder.join(' ')+')"/>';if(ask)svg+=die(...sellPos,ask.price,false,seller?.i===i);if(bids.length)svg+=die(...buyPos,bids[0].price,true,active?.i===i);if(bids.length>1){let q=point(225,a+.22);svg+=die(...q,bids[1].price,true,active?.id===bids[1].id);}}
+ });
+ const a=-Math.PI/2+S.firstPlayer*2*Math.PI/n;
+ svg+='<circle cx="260" cy="260" r="43" fill="#eee0c2" stroke="#85704d"/><path d="M250 275 L250 247 L239 247 L260 221 L281 247 L270 247 L270 275 Z" fill="#55442d" transform="rotate('+(a*180/Math.PI+90)+' 260 260)"/><text x="260" y="288" text-anchor="middle" font-size="9" fill="#55442d">FIRST</text></svg>';
+ return '<div class="circular-docks">'+svg+'<p style="text-align:center"><b>White die:</b> sell (inward) · <b>Black die:</b> buy (outward)'+(m?' · Gold outline: next match':' · Offers hidden until reveal')+'</p></div>';
+}
 function render(){
  if(!S)return;
  const p=S.players[0],a=document.getElementById('app');
@@ -685,17 +702,17 @@ function render(){
  else if(S.phase==='setupShips')out+=openingSetupHTML();
  out+=boardHTML();out+=portHTML();
  if(['charter','charterReveal','charterPick','charterResults'].includes(S.phase))out+=charterHTML();
- if(S.phase==='peru'){let c=marketConditions();out+='<section><h2>Peru Market</h2><p><b>On docks:</b> '+c.supply+' tonnes from '+c.sellers+' sellers · '+c.capacity+' tonnes of open capacity across '+c.buyers+' chartered ships. <b>Your unsold overflow risk:</b> '+Math.max(0,S.players[0].stock-DOCK_LIMIT)+'t.</p><p>Set selling minimum (Precio) and buying offer (Oferta). Highest buyer bids resolve against lowest asks. Buyers pay their full bid, sellers receive their asking price, and the bank keeps the spread. Each ship continues purchasing until full or unable to afford another tonne. Bot sellers account for the risk of dock overflow. <b>After the market, any dock stock above 2t is permanently discarded.</b></p><label>Precio <input id="ask" type="number" min="1" max="25" value="7"></label>'+(ownedShips(0).some(b=>b.zone===0&&b.cargo<b.cap)?'<label>Oferta <input id="bid" type="number" min="1" max="25" value="10"></label>':'')+'<button onclick="peru()">Reveal and clear market</button></section>';}
+ if(S.phase==='peru'){let c=marketConditions();out+='<section><h2>Peru Market</h2>'+circularDocksHTML()+'<p><b>On docks:</b> '+c.supply+' tonnes from '+c.sellers+' sellers · '+c.capacity+' tonnes of open capacity across '+c.buyers+' chartered ships. <b>Your unsold overflow risk:</b> '+Math.max(0,S.players[0].stock-DOCK_LIMIT)+'t.</p><p>Set selling minimum (Precio) and buying offer (Oferta). Highest buyer bids resolve against lowest asks. Buyers pay their full bid, sellers receive their asking price, and the bank keeps the spread. Each ship continues purchasing until full or unable to afford another tonne. Bot sellers account for the risk of dock overflow. <b>After the market, any dock stock above 2t is permanently discarded.</b></p><label>Precio <input id="ask" type="number" min="1" max="25" value="7"></label>'+(ownedShips(0).some(b=>b.zone===0&&b.cargo<b.cap)?'<label>Oferta <input id="bid" type="number" min="1" max="25" value="10"></label>':'')+'<button onclick="peru()">Reveal and clear market</button></section>';}
  if(S.phase==='marketResolve'){
   const m=S.market;
   const activeBid=m.bids[m.cursor];
-  const nextSeller=activeBid&&m.asks.find(x=>x.left>0&&x.price<=activeBid.price);
+  const nextSeller=activeBid&&marketSeller(m,activeBid);
   const actualPrice=activeBid?activeBid.price:0;
   if(activeBid&&activeBid.i===0&&nextSeller&&S.players[0].cash<actualPrice&&
     S.boats.some(b=>b.id===activeBid.id&&b.cargo<b.cap)){
    out+='<section class="turnbox"><b>Your ship can continue buying.</b> Next tonne costs $'+actualPrice+' (your bid) but cash is $'+S.players[0].cash+'. <button onclick="takeLoan(0)">Borrow $10 · receive $'+loanProceeds(S.players[0])+'</button> before resolving its next purchase.</section>';
   }
-  out+='<section><h2>Peru Market — Live Resolution</h2><p><b>Bank spread collected this market: $'+(m.bankSpread||0)+'</b> · Total bank spread: $'+S.bankSpreadTotal+'</p><p>Cheapest sellers on the left; highest buying offers first on the right. Buyers pay their bid; sellers receive their ask; the bank keeps the difference. A ship can purchase from multiple sellers; borrowers can take a loan between purchases.</p><div class="grid"><div><h3>Islands · Precio</h3>'+m.asks.map(x=>'<div class="player" style="border-left:6px solid '+colors[x.i]+'"><b>'+S.players[x.i].name+'</b> · minimum $'+x.price+' / tonne<br>'+cubes(x.left)+' <b>'+x.left+' tonnes</b></div>').join('')+'</div><div><h3>Ships · Oferta</h3>'+m.bids.map((x,j)=>{const boat=S.boats.find(b=>b.id===x.id);return '<div class="player" style="border-left:6px solid '+colors[x.i]+';'+(j===m.cursor?'background:#f8e1a4':'')+'"><b>'+S.players[x.i].name+' Ship '+x.id+'</b> · offer $'+x.price+' / tonne<br>Loaded '+boat.cargo+'/'+boat.cap+' tonnes'+(j===m.cursor?' · <b>NEXT</b>':'')+'</div>'}).join('')+'</div></div><p><b>Next:</b> '+marketNextText()+'</p><button onclick="marketStep()">Resolve next offer</button><button onclick="marketAll()">Resolve all</button><h3>Transactions</h3>'+m.history.map(x=>'<p>'+x+'</p>').join('')+'</section>';
+  out+='<section><h2>Peru Market — Live Resolution</h2><p><b>Bank spread collected this market: $'+(m.bankSpread||0)+'</b> · Total bank spread: $'+S.bankSpreadTotal+'</p><p>Highest black die buys from lowest white die. Ties follow the clockwise arrow; self-purchases come last among equal asks.</p>'+circularDocksHTML()+'<p><b>Next:</b> '+marketNextText()+'</p><button onclick="marketStep()">Resolve next offer</button><button onclick="marketAll()">Resolve all</button><h3>Transactions</h3>'+m.history.map(x=>'<p>'+x+'</p>').join('')+'</section>';
  }
  
  if(S.phase==='sail')out+='<section><h2>Final step · Ship movement</h2><p>Movement concludes the round. All ships arriving at Peru or Europe trade next round. New charters depart Europe; a loaded ship in Peru may depart or wait. Bot captains consider likely cargo and European revenue, and never wait more than one extra market with guano on board. You choose whether your own ships depart.</p>'+
