@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Concessions: The Guano Age — v0.10.5</title>
+<title>Concessions: The Guano Age — v0.10.6</title>
 <style>
 body{font:15px Georgia,serif;background:#eee4ce;color:#32291e;max-width:1150px;margin:auto;padding:22px}
 h1,h2{color:#583b22}button,select,input{font:inherit;padding:7px;margin:3px;border:1px solid #947b58;border-radius:4px;background:#fffaf0}
@@ -60,9 +60,23 @@ small{color:#685b49}.ship{display:inline-block;padding:5px;background:#e8dcc4;ma
 .opening-vessel p{margin:6px 0}
 .opening-vessel button{width:100%;font-weight:bold;padding:10px 4px}
 @media(max-width:600px){.opening-fleet{grid-template-columns:repeat(2,minmax(0,1fr))}.opening-vessel{padding:7px}.opening-vessel button{font-size:13px}}
+/* Persistent tabletop workspace */
+*{box-sizing:border-box}body{max-width:none;margin:0;padding:0;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+body>h1{font-size:20px;margin:7px 12px 0}body>p{font-size:10px;margin:2px 12px}body>section{margin:3px 8px;padding:3px 8px}body>section button,body>section select{padding:4px}
+#app{flex:1;min-height:0;display:flex;flex-direction:column;padding:4px 8px;gap:5px}
+.merchant-strip{display:grid;grid-template-columns:repeat(var(--players),minmax(0,1fr));gap:4px;flex:none}
+.merchant-mini{background:#fff9e9;border:1px solid #c9b28a;border-top:4px solid;padding:4px 6px;min-width:0;font-size:12px}.merchant-mini b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.merchant-mini small{font-size:11px}
+.tabletop{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr) minmax(0,.8fr);gap:6px;overflow:hidden}
+.tabletop>div{min-width:0;overflow:auto;background:#fff9e9;border:1px solid #c9b28a;border-radius:6px;padding:5px}
+.tabletop section{margin:0;padding:5px;border:0}.tabletop h2{font-size:15px;margin:4px 0}.tabletop p{font-size:12px;margin:4px 0}.tabletop .route-board{padding:4px;gap:4px;border-width:2px}.tabletop .region{padding:4px;min-height:0}.tabletop .region h3{font-size:12px}.tabletop .vessel{padding:2px;margin:2px;min-width:0;max-width:100%}.tabletop .ship-hull{max-width:100%;height:20px}.tabletop .port-grid{grid-template-columns:1fr}.tabletop .port{padding:5px}.tabletop .marker{font-size:10px;padding:2px 4px}.dock-pane{display:flex;flex-direction:column;justify-content:center}.dock-pane .circular-docks{min-height:0;display:flex;flex-direction:column;align-items:center}.dock-pane svg{max-height:calc(100dvh - 250px);min-height:90px;object-fit:contain}
+.action-panel{flex:none;max-height:39dvh;overflow:auto;border:2px solid #9c8053;background:#fff9e9;border-radius:7px;padding:6px 10px;overscroll-behavior:contain}.action-panel section{margin:0;padding:4px;border:0}.action-panel h2{font-size:17px;margin:3px 0}.action-panel p{margin:5px 0}.action-panel button{font-weight:bold}.action-panel .opening-fleet{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}.action-panel .opening-vessel{padding:5px}
+.workspace-nav{display:flex;gap:4px;justify-content:center;flex:none}.workspace-nav button{margin:0;padding:5px 9px;font-size:12px}
+#workspaceDialog{width:min(94vw,850px);max-height:88dvh;background:#fff9e9;border:2px solid #947b58;border-radius:8px;padding:10px;overflow:auto}#workspaceDialog::backdrop{background:#241a1280}#workspaceDialog>button{position:sticky;top:0;float:right;z-index:1}#log{max-height:none}
+@media(max-width:650px){body>h1{font-size:17px}body>p{display:none}.merchant-mini{padding:3px;font-size:10px}.merchant-mini small{font-size:9px}.tabletop{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) minmax(0,.85fr)}.tabletop .route-board{grid-template-columns:1fr}.tabletop .region h3{font-size:10px}.tabletop .port{font-size:11px}.tabletop .marker{font-size:9px}.action-panel{max-height:42dvh;font-size:13px}.workspace-nav button{padding:4px 6px;font-size:11px}}
+@media(max-height:500px){body>h1{display:none}body>p{display:none}.action-panel{max-height:38dvh}.merchant-mini{padding:2px 5px}.dock-pane svg{max-height:100%;min-height:0}.dock-pane .circular-docks{height:100%}.dock-pane .circular-docks p{font-size:10px}.tabletop h2{font-size:12px}}
 </style>
 <h1>Concessions <small>— The Guano Age</small></h1>
-<p><strong>Version 0.10.5 · Build 047</strong> · 1 human vs 2–4 bots · five-player default · $40 cash · hidden concession draws · automatic 1t per active concession · variable duration · $2/t concessions · 2t dock · 3 European ports · sharper bot port choices.</p>
+<p><strong>Version 0.10.6 · Build 048</strong> · 1 human vs 2–4 bots · five-player default · $40 cash · hidden concession draws · automatic 1t per active concession · variable duration · $2/t concessions · 2t dock · 3 European ports · sharper bot port choices.</p>
 <section><label>Players <select id="count"><option>3</option><option>4</option><option selected>5</option></select></label><button onclick="start()">New game</button><button type="button" id="rulesButton" onclick="document.getElementById('rulesDialog').showModal()" aria-haspopup="dialog" aria-controls="rulesDialog">📜 Rules</button><span id="status"></span></section>
 
 <dialog id="rulesDialog" aria-labelledby="rulesTitle">
@@ -112,7 +126,7 @@ small{color:#685b49}.ship{display:inline-block;padding:5px;background:#e8dcc4;ma
   </div>
  </div>
 </dialog>
-<div id="app"></div><section><h2>Log</h2><div id="log"></div></section>
+<div id="app"></div><dialog id="workspaceDialog"><button onclick="this.parentElement.close()">Close ×</button><div id="workspaceDetails"></div><div id="log" hidden></div></dialog>
 <script>
 const names=['You (Yellow)','Blue','Green','Red','Purple'],colors=['#e5b83c','#5686ba','#4c956c','#c55b53','#926ca5'];
 const ports=['Liverpool','Le Havre','Hamburg','Antwerp','Rotterdam','Bremen'];
@@ -689,20 +703,26 @@ function circularDocksHTML(){
  svg+='<circle cx="260" cy="260" r="43" fill="#eee0c2" stroke="#85704d"/><path d="M250 275 L250 247 L239 247 L260 221 L281 247 L270 247 L270 275 Z" fill="#55442d" transform="rotate('+(a*180/Math.PI+90)+' 260 260)"/><text x="260" y="288" text-anchor="middle" font-size="9" fill="#55442d">FIRST</text></svg>';
  return '<div class="circular-docks">'+svg+'<p style="text-align:center"><b>White die:</b> sell (inward) · <b>Black die:</b> buy (outward)'+(m?' · Gold outline: next match':' · Offers hidden until reveal')+'</p></div>';
 }
+let workspaceTab='';
+function openWorkspace(tab){
+ workspaceTab=tab;refreshWorkspace();document.getElementById('workspaceDialog').showModal();
+}
+function refreshWorkspace(){
+ const d=document.getElementById('workspaceDetails'),l=document.getElementById('log');
+ l.hidden=workspaceTab!=='log';
+ d.innerHTML=workspaceTab==='finance'?financeHTML():workspaceTab==='concessions'?'<h2>Merchant concessions</h2><p>'+unownedConcessionCount()+' unowned cards · '+activeConcessionCount()+' active</p>'+S.players.map((p,i)=>'<section style="border-top:4px solid '+colors[i]+'"><b>'+p.name+'</b>'+concessionHoldings(p)+'</section>').join('')+(S.players[0].concessions.length?reserveScreenHTML():''):workspaceTab==='fleet'?boardHTML()+portHTML():workspaceTab==='log'?'<h2>Transaction log</h2>':'';
+}
 function render(){
  if(!S)return;
  const p=S.players[0],a=document.getElementById('app');
  document.getElementById('status').textContent=' Round '+S.round+' · '+S.phase;
- let out='<section><h2>Turn Order</h2><p><b>First Player marker:</b> <span style="color:'+colors[S.firstPlayer]+';font-weight:bold">◆ '+S.players[S.firstPlayer].name+'</span> · Clockwise: '+clockwise().map(i=>(i===S.firstPlayer?'◆ ':'')+S.players[i].name).join(' → ')+'</p><small>Peru buyer ties: clockwise from First Player. Seller ties: clockwise from the buyer, own dock last. Charter ties: earlier in turn order first.</small></section>'+financeHTML()+
- '<section><h2>Merchant Houses</h2><p>Concessions automatically produce 1t per active card each round. <b>No fixed round limit.</b> Peru closes only when no active concessions remain, or the concession deck is exhausted and at most one is still active.</p><p><b>Concession clock:</b> '+unownedConcessionCount()+' unowned cards · '+S.concessionDeck.length+' in draw pile · '+S.concessionDiscards.length+' in discards · '+activeConcessionCount()+' active concessions. When Peru closes, two final ship movements and the last European sale remain.</p><div class="grid">'+S.players.map((x,i)=>'<div class="player" style="border-top:5px solid '+colors[i]+'"><b>'+x.name+'</b><p>Cash '+money(x.cash)+' · Debt '+money(x.debt||0)+' ('+(x.loans||0)+' notes) · Dock stock '+x.stock+'t · Wasted '+x.discardedTotal+'t · Active concessions '+x.concessions.filter(c=>c.remaining>0).length+'</p>'+concessionHoldings(x) +ships(x,i)+'</div>').join('')+'</div></section>';
- if(S.lastProduction)out+='<section><h2>Automatic production · Round '+S.lastProduction.round+'</h2><p>'+S.players.map((x,i)=>x.name+': <b>'+S.lastProduction.byPlayer[i]+'t</b>').join(' · ')+'</p></section>';
- if(S.players[0].concessions.length)out+=reserveScreenHTML();
+ let out='';
  if(S.phase==='setupConcessions')out+=concessionSetupHTML();
  else if(S.phase==='concessionMarket')out+=concessionMarketHTML();
  else if(S.phase==='setupShips')out+=openingSetupHTML();
- out+=boardHTML();out+=portHTML();
+
  if(['charter','charterReveal','charterPick','charterResults'].includes(S.phase))out+=charterHTML();
- if(S.phase==='peru'){let c=marketConditions();out+='<section><h2>Peru Market</h2>'+circularDocksHTML()+'<p><b>On docks:</b> '+c.supply+' tonnes from '+c.sellers+' sellers · '+c.capacity+' tonnes of open capacity across '+c.buyers+' chartered ships. <b>Your unsold overflow risk:</b> '+Math.max(0,S.players[0].stock-DOCK_LIMIT)+'t.</p><p>Set selling minimum (Precio) and buying offer (Oferta). Highest buyer bids resolve against lowest asks. Buyers pay their full bid, sellers receive their asking price, and the bank keeps the spread. Each ship continues purchasing until full or unable to afford another tonne. Bot sellers account for the risk of dock overflow. <b>After the market, any dock stock above 2t is permanently discarded.</b></p><label>Precio <input id="ask" type="number" min="1" max="25" value="7"></label>'+(ownedShips(0).some(b=>b.zone===0&&b.cargo<b.cap)?'<label>Oferta <input id="bid" type="number" min="1" max="25" value="10"></label>':'')+'<button onclick="peru()">Reveal and clear market</button></section>';}
+ if(S.phase==='peru'){let c=marketConditions();out+='<section><h2>Peru Market</h2><p><b>On docks:</b> '+c.supply+' tonnes from '+c.sellers+' sellers · '+c.capacity+' tonnes of open capacity across '+c.buyers+' chartered ships. <b>Your unsold overflow risk:</b> '+Math.max(0,S.players[0].stock-DOCK_LIMIT)+'t.</p><p>Set selling minimum (Precio) and buying offer (Oferta). Highest buyer bids resolve against lowest asks. Buyers pay their full bid, sellers receive their asking price, and the bank keeps the spread. Each ship continues purchasing until full or unable to afford another tonne. Bot sellers account for the risk of dock overflow. <b>After the market, any dock stock above 2t is permanently discarded.</b></p><label>Precio <input id="ask" type="number" min="1" max="25" value="7"></label>'+(ownedShips(0).some(b=>b.zone===0&&b.cargo<b.cap)?'<label>Oferta <input id="bid" type="number" min="1" max="25" value="10"></label>':'')+'<button onclick="peru()">Reveal and clear market</button></section>';}
  if(S.phase==='marketResolve'){
   const m=S.market;
   const activeBid=m.bids[m.cursor];
@@ -712,7 +732,7 @@ function render(){
     S.boats.some(b=>b.id===activeBid.id&&b.cargo<b.cap)){
    out+='<section class="turnbox"><b>Your ship can continue buying.</b> Next tonne costs $'+actualPrice+' (your bid) but cash is $'+S.players[0].cash+'. <button onclick="takeLoan(0)">Borrow $10 · receive $'+loanProceeds(S.players[0])+'</button> before resolving its next purchase.</section>';
   }
-  out+='<section><h2>Peru Market — Live Resolution</h2><p><b>Bank spread collected this market: $'+(m.bankSpread||0)+'</b> · Total bank spread: $'+S.bankSpreadTotal+'</p><p>Highest black die buys from lowest white die. Ties follow the clockwise arrow; self-purchases come last among equal asks.</p>'+circularDocksHTML()+'<p><b>Next:</b> '+marketNextText()+'</p><button onclick="marketStep()">Resolve next offer</button><button onclick="marketAll()">Resolve all</button><h3>Transactions</h3>'+m.history.map(x=>'<p>'+x+'</p>').join('')+'</section>';
+  out+='<section><h2>Peru Market — Live Resolution</h2><p><b>Bank spread collected this market: $'+(m.bankSpread||0)+'</b> · Total bank spread: $'+S.bankSpreadTotal+'</p><p>Highest black die buys from lowest white die. Ties follow the clockwise arrow; self-purchases come last among equal asks.</p><p><b>Next:</b> '+marketNextText()+'</p><button onclick="marketStep()">Resolve next offer</button><button onclick="marketAll()">Resolve all</button><small>Full transaction history is available in Log.</small></section>';
  }
  
  if(S.phase==='sail')out+='<section><h2>Final step · Ship movement</h2><p>Movement concludes the round. All ships arriving at Peru or Europe trade next round. New charters depart Europe; a loaded ship in Peru may depart or wait. Bot captains consider likely cargo and European revenue, and never wait more than one extra market with guano on board. You choose whether your own ships depart.</p>'+
@@ -722,7 +742,10 @@ function render(){
  if(S.phase==='euroResults'||S.phase==='end'&&S.euroReport)out+=europeResultsHTML();
  if(S.exhausted)out+='<section><b>The Guano Age ends:</b> '+(S.finalSalePending?'Final European selling window.':'Peru docks closed. '+S.finalMoves+' final sea movements remaining.')+'</section>';
  if(S.phase==='end')out+='<section><h2>Game over</h2><p>The final European sales have resolved. Highest cash minus all outstanding loan debt wins.</p><h3>'+[...S.players].sort((a,b)=>playerWealth(b)-playerWealth(a)).map(x=>x.name+': '+money(playerWealth(x))+' net').join(' · ')+'</h3><button onclick="start()">Play again</button></section>';
- a.innerHTML=out;
+ const strip='<div class="merchant-strip" style="--players:'+S.players.length+'">'+S.players.map((q,i)=>'<div class="merchant-mini" style="border-top-color:'+colors[i]+'"><b>'+(i===S.firstPlayer?'◆ ':'')+q.name+'</b>$'+q.cash+' · Debt $'+q.debt+'<br><small>'+q.concessions.filter(c=>c.remaining>0).length+' active · '+q.stock+'t dock</small></div>').join('')+'</div>';
+ const nav='<nav class="workspace-nav"><button onclick="openWorkspace(\'finance\')">Bank</button><button onclick="openWorkspace(\'concessions\')">Concessions</button><button onclick="openWorkspace(\'fleet\')">Fleet &amp; ports</button><button onclick="openWorkspace(\'log\')">Log</button></nav>';
+ a.innerHTML=strip+'<div class="tabletop"><div>'+boardHTML()+'</div><div class="dock-pane">'+circularDocksHTML()+'</div><div>'+portHTML()+'</div></div><div class="action-panel">'+out+'</div>'+nav;
+ if(document.getElementById('workspaceDialog').open)refreshWorkspace();
 }
 
 function marketConditions(){
